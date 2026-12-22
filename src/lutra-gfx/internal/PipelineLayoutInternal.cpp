@@ -1,19 +1,27 @@
 #include "PipelineLayoutInternal.h"
-#include <fstream>
+#include "ReadFile.h"
+#include <cstring>
+#include <string>
 
 namespace lgx
 {
 	static std::vector<uint32_t> load_spirv_data(const char* path)
 	{
-		std::ifstream file(path, std::ios::ate | std::ios::binary);
-		assert(file.is_open());
+		const std::optional<std::vector<char>> file_data = ReadFile(path);
+		if (!file_data)
+		{
+			FatalError(std::string("Could not read the shader ") + path);
+		}
 
-		const int file_size = static_cast<int>(file.tellg());
-		assert(file_size % 4 == 0);
+		std::vector<uint32_t> data(file_data->size() / sizeof(uint32_t));
+		std::memcpy(data.data(), file_data->data(), data.size() * sizeof(uint32_t));
 
-		std::vector<uint32_t> data(file_size / 4);
-		file.seekg(0);
-		file.read(reinterpret_cast<char*>(data.data()), file_size);
+		constexpr uint32_t spirv_magic_number = 0x07230203;
+		const bool is_whole_words = file_data->size() % sizeof(uint32_t) == 0;
+		if (!is_whole_words || data.empty() || data[0] != spirv_magic_number)
+		{
+			FatalError(std::string("The shader is not valid SPIR-V: ") + path);
+		}
 
 		return data;
 	}

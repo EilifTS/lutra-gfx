@@ -10,7 +10,9 @@ namespace lgx
 		Image() {};
 		Image(u32 width, u32 height) : width(width), height(height), data(4 * width * height) {}
 
-		void Load(const char* filename);
+		/* Loads a PNG and converts it to RGBA8. Returns false, and leaves the image as it was, if the file could not
+		   be read or is not a valid PNG. */
+		[[nodiscard]] bool Load(const char* filename);
 
 		/* Writes the image as an RGBA8 PNG. Returns false if it could not be encoded or the file could not be written. */
 		bool Save(const char* filename) const;

@@ -23,11 +23,13 @@ int main()
 
 	/* Temp image load test */
 	lgx::Image test_img1{};
-	test_img1.Load("textures/test.png");
-	lgx::Texture texture1(graphics_context, test_img1);
-
 	lgx::Image test_img2{};
-	test_img2.Load("textures/test2.png");
+	if (!test_img1.Load("textures/test.png") || !test_img2.Load("textures/test2.png"))
+	{
+		std::cerr << "Failed to load the textures" << std::endl;
+		return 1;
+	}
+	lgx::Texture texture1(graphics_context, test_img1);
 	lgx::Texture texture2(graphics_context, test_img2);
 
 	while (window.IsOpen())

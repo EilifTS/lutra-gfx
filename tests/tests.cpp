@@ -276,7 +276,7 @@ TEST(Image, SaveThenLoad_GivesTheSameImage)
 	ASSERT_TRUE(image.Save(path.c_str()));
 
 	lgx::Image loaded;
-	loaded.Load(path.c_str());
+	ASSERT_TRUE(loaded.Load(path.c_str()));
 	std::filesystem::remove(path);
 
 	ASSERT_EQ(loaded.Width(), 5u);
@@ -293,6 +293,54 @@ TEST(Image, Save_ToAFolderThatDoesNotExist_ReturnsFalse)
 
 	const std::string path = (std::filesystem::temp_directory_path() / "lutra_gfx_missing_folder" / "image.png").string();
 	EXPECT_FALSE(image.Save(path.c_str()));
+}
+
+TEST(Image, Load_OfAFileThatDoesNotExist_ReturnsFalse)
+{
+	lgx::Image image;
+
+	EXPECT_FALSE(image.Load("lutra_gfx_missing_image.png"));
+}
+
+TEST(Image, Load_OfAFolder_ReturnsFalse)
+{
+	lgx::Image image;
+
+	EXPECT_FALSE(image.Load(std::filesystem::temp_directory_path().string().c_str()));
+}
+
+TEST(Image, Load_OfATruncatedPng_ReturnsFalseAndKeepsTheImage)
+{
+	const std::string path = (std::filesystem::temp_directory_path() / "lutra_gfx_truncated_image_test.png").string();
+	ASSERT_TRUE(lgx::Image(64, 64).Save(path.c_str()));
+	std::filesystem::resize_file(path, std::filesystem::file_size(path) / 2);
+
+	lgx::Image image(5, 3);
+	const bool loaded = image.Load(path.c_str());
+	std::filesystem::remove(path);
+
+	EXPECT_FALSE(loaded);
+	EXPECT_EQ(image.Width(), 5u);
+	EXPECT_EQ(image.Height(), 3u);
+}
+
+TEST(ShaderDeathTest, MissingFile_ReportsThePath)
+{
+	lgx::GraphicsContext ctx("Test context");
+	lgx::ComputePipelineInfo pipeline_info{};
+	pipeline_info.cs_name = "lutra_gfx_missing_shader.spv";
+
+	EXPECT_DEATH(lgx::ComputePipeline(ctx, pipeline_info), "Could not read the shader lutra_gfx_missing_shader.spv");
+}
+
+TEST(ShaderDeathTest, FileThatIsNotSpirv_ReportsThePath)
+{
+	lgx::GraphicsContext ctx("Test context");
+	const std::string hlsl_path = std::string(TESTS_SHADER_DIR) + "/PushConstants.hlsl";
+	lgx::ComputePipelineInfo pipeline_info{};
+	pipeline_info.cs_name = hlsl_path.c_str();
+
+	EXPECT_DEATH(lgx::ComputePipeline(ctx, pipeline_info), "The shader is not valid SPIR-V: .*PushConstants.hlsl");
 }
 
 TEST(Texture3D, MipHelpers_CountDownToASingleTexel)
