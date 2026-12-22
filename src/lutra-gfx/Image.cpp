@@ -1,43 +1,48 @@
 #include <lutra-gfx/Image.h>
+#include "internal/ReadFile.h"
 #include <spng.h>
-#include <assert.h>
 #include <fstream>
+#include <memory>
+#include <utility>
 
 namespace lgx
 {
-	static std::vector<char> load_png_data(const char* path)
+	bool Image::Load(const char* filename)
 	{
-		std::ifstream file(path, std::ios::ate | std::ios::binary);
-		assert(file.is_open());
+		const std::optional<std::vector<char>> png_data = ReadFile(filename);
+		if (!png_data)
+		{
+			return false;
+		}
 
-		const int file_size = static_cast<int>(file.tellg());
-
-		std::vector<char> data(file_size);
-		file.seekg(0);
-		file.read(reinterpret_cast<char*>(data.data()), file_size);
-
-		return data;
-	}
-
-	void Image::Load(const char* filename)
-	{
-		std::vector<char> png_data = load_png_data(filename);
-
-		spng_ctx* ctx = spng_ctx_new(0);
-		spng_set_png_buffer(ctx, png_data.data(), png_data.size());
+		const std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)> ctx(spng_ctx_new(0), spng_ctx_free);
+		if (spng_set_png_buffer(ctx.get(), png_data->data(), png_data->size()) != 0)
+		{
+			return false;
+		}
 
 		spng_ihdr image_header{};
-		spng_get_ihdr(ctx, &image_header);
+		if (spng_get_ihdr(ctx.get(), &image_header) != 0)
+		{
+			return false;
+		}
+
+		size_t decoded_size = 0;
+		if (spng_decoded_image_size(ctx.get(), SPNG_FMT_RGBA8, &decoded_size) != 0)
+		{
+			return false;
+		}
+
+		std::vector<char> decoded_data(decoded_size);
+		if (spng_decode_image(ctx.get(), decoded_data.data(), decoded_size, SPNG_FMT_RGBA8, SPNG_DECODE_TRNS) != 0)
+		{
+			return false;
+		}
+
 		width = image_header.width;
 		height = image_header.height;
-
-		size_t png_decoded_size = 0;
-		spng_decoded_image_size(ctx, SPNG_FMT_RGBA8, &png_decoded_size);
-
-		data.resize(png_decoded_size);
-		spng_decode_image(ctx, data.data(), png_decoded_size, SPNG_FMT_RGBA8, SPNG_DECODE_TRNS);
-
-		spng_ctx_free(ctx);
+		data = std::move(decoded_data);
+		return true;
 	}
 
 	bool Image::Save(const char* filename) const
