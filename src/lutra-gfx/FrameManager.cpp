@@ -1,18 +1,16 @@
 #include <lutra-gfx/FrameManager.h>
 
 #include "internal/FrameManagerInternal.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
+	template struct InternalDeleter<FrameManagerInternal>;
+
 	FrameManager::FrameManager(GraphicsContext& ctx, u32 window_width, u32 window_height)
 	{
-		internal = std::make_unique<FrameManagerInternal>(*ctx.internal, window_width, window_height);
+		internal = MakeInternal<FrameManagerInternal>(*ctx.internal, window_width, window_height);
 	}
-
-	FrameManager::~FrameManager(){}
-
-	FrameManager::FrameManager(FrameManager&&) = default;
-	FrameManager& FrameManager::operator=(FrameManager&&) = default;
 
 	bool FrameManager::StartFrame(GraphicsContext& ctx)
 	{

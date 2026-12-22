@@ -1,9 +1,12 @@
 #include <lutra-gfx/GraphicsContext.h>
 
 #include "internal/GraphicsContextInternal.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
+	template struct InternalDeleter<GraphicsContextInternal>;
+
 	GraphicsContext::GraphicsContext(const char* app_name)
 		: GraphicsContext(app_name, GraphicsFeatures{})
 	{
@@ -16,18 +19,13 @@ namespace lgx
 
 	GraphicsContext::GraphicsContext(const char* app_name, const GraphicsFeatures& requested_features)
 	{
-		internal = std::make_unique<GraphicsContextInternal>(app_name, requested_features);
+		internal = MakeInternal<GraphicsContextInternal>(app_name, requested_features);
 	}
 
 	GraphicsContext::GraphicsContext(const char* app_name, const Window& window, const GraphicsFeatures& requested_features)
 	{
-		internal = std::make_unique<GraphicsContextInternal>(app_name, window, requested_features);
+		internal = MakeInternal<GraphicsContextInternal>(app_name, window, requested_features);
 	}
-
-	GraphicsContext::~GraphicsContext() {}
-
-	GraphicsContext::GraphicsContext(GraphicsContext&&) = default;
-	GraphicsContext& GraphicsContext::operator=(GraphicsContext&&) = default;
 
 	ColorFormat GraphicsContext::SwapchainFormat() const
 	{

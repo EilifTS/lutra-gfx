@@ -1,7 +1,7 @@
 #pragma once
-#include <memory>
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -10,16 +10,10 @@ namespace lgx
 	class DepthStencilBuffer
 	{
 	public:
-		DepthStencilBuffer();
+		DepthStencilBuffer() = default;
 		DepthStencilBuffer(GraphicsContext& ctx, u32 width, u32 height, DepthStencilFormat format);
-		~DepthStencilBuffer();
 
-		DepthStencilBuffer(const DepthStencilBuffer&) = delete;
-		DepthStencilBuffer(DepthStencilBuffer&&);
-		DepthStencilBuffer& operator=(const DepthStencilBuffer&) = delete;
-		DepthStencilBuffer& operator=(DepthStencilBuffer&&);
-
-		std::unique_ptr<DepthStencilBufferInternal> internal{};
+		InternalPtr<DepthStencilBufferInternal> internal{};
 
 		u32 Width() const;
 		u32 Height() const;

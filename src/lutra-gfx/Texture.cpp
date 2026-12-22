@@ -1,19 +1,16 @@
 #include <lutra-gfx/Texture.h>
 
 #include "internal/TextureInternal.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
-	Texture::Texture(){}
+	template struct InternalDeleter<TextureInternal>;
 
 	Texture::Texture(GraphicsContext& ctx, const Image& image)
 	{
-		internal = std::make_unique<TextureInternal>(*ctx.internal, image);
+		internal = MakeInternal<TextureInternal>(*ctx.internal, image);
 	}
-
-	Texture::~Texture() {}
-	Texture::Texture(Texture&&) = default;
-	Texture& Texture::operator=(Texture&&) = default;
 
 	u32 Texture::Width() const {
 		return internal->width;

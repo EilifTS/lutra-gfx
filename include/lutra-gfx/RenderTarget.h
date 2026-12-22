@@ -1,7 +1,7 @@
 #pragma once
-#include <memory>
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -10,15 +10,8 @@ namespace lgx
 	class RenderTarget
 	{
 	public:
-		RenderTarget();
+		RenderTarget() = default;
 		RenderTarget(GraphicsContext& ctx, u32 width, u32 height);
-		~RenderTarget();
-
-		RenderTarget(const RenderTarget&) = delete;
-		RenderTarget& operator=(const RenderTarget&) = delete;
-
-		RenderTarget(RenderTarget&&);
-		RenderTarget& operator=(RenderTarget&&);
 
 		u32 Width() const;
 		u32 Height() const;
@@ -29,6 +22,6 @@ namespace lgx
 		void* GetImGuiID() const;
 #endif
 
-		std::unique_ptr<RenderTargetInternal> internal{};
+		InternalPtr<RenderTargetInternal> internal{};
 	};
 }

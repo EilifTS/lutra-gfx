@@ -1,9 +1,9 @@
 #pragma once
-#include <memory>
 
 #include "GraphicsContext.h"
 #include "Image.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -12,16 +12,10 @@ namespace lgx
 	class Texture
 	{
 	public:
-		Texture();
+		Texture() = default;
 		Texture(GraphicsContext& ctx, const Image& image);
-		~Texture();
 
-		Texture(const Texture&) = delete;
-		Texture(Texture&&);
-		Texture& operator=(const Texture&) = delete;
-		Texture& operator=(Texture&&);
-
-		std::unique_ptr<TextureInternal> internal{};
+		InternalPtr<TextureInternal> internal{};
 
 		u32 Width() const;
 		u32 Height() const;
