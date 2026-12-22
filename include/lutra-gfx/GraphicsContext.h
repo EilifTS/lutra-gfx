@@ -1,6 +1,6 @@
 #pragma once
-#include <memory>
 #include <lutra-gfx/CommonStructs.h>
+#include <lutra-gfx/InternalPtr.h>
 
 namespace lgx
 {
@@ -16,12 +16,6 @@ namespace lgx
 		   GPU does not support is left disabled, it does not make the creation fail. */
 		GraphicsContext(const char* app_name, const GraphicsFeatures& requested_features);
 		GraphicsContext(const char* app_name, const Window& window, const GraphicsFeatures& requested_features);
-		~GraphicsContext();
-
-		GraphicsContext(const GraphicsContext&) = delete;
-		GraphicsContext(GraphicsContext&&);
-		GraphicsContext& operator=(const GraphicsContext&) = delete;
-		GraphicsContext& operator=(GraphicsContext&&);
 
 		void WaitIdle();
 
@@ -41,6 +35,6 @@ namespace lgx
 		/* The most bytes of push constants a pipeline can have, at least 128 */
 		u32 MaxPushConstantsSize() const;
 
-		std::unique_ptr<GraphicsContextInternal> internal{};
+		InternalPtr<GraphicsContextInternal> internal{};
 	};
 }

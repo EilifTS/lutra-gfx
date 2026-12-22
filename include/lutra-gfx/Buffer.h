@@ -3,6 +3,7 @@
 
 #include "CommonStructs.h"
 #include "GraphicsContext.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -17,16 +18,10 @@ namespace lgx
 	class Buffer
 	{
 	public:
-		Buffer();
+		Buffer() = default;
 		Buffer(GraphicsContext& ctx, u64 size, BufferType type);
-		~Buffer();
 
-		Buffer(const Buffer&) = delete;
-		Buffer(Buffer&&);
-		Buffer& operator=(const Buffer&) = delete;
-		Buffer& operator=(Buffer&&);
-
-		std::unique_ptr<BufferInternal> internal{};
+		InternalPtr<BufferInternal> internal{};
 
 		u64 Size() const;
 		void* Map(GraphicsContext& ctx);

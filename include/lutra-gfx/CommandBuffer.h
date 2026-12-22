@@ -1,8 +1,8 @@
 #pragma once
-#include <memory>
 #include <span>
 #include "CommonStructs.h"
 #include "Texture.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -19,14 +19,8 @@ namespace lgx
 	class CommandBuffer
 	{
 	public:
-		CommandBuffer();
+		CommandBuffer() = default;
 		CommandBuffer(GraphicsContext& ctx);
-		~CommandBuffer();
-
-		CommandBuffer(const CommandBuffer&) = delete;
-		CommandBuffer(CommandBuffer&&);
-		CommandBuffer& operator=(const CommandBuffer&) = delete;
-		CommandBuffer& operator=(CommandBuffer&&);
 
 		void BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear);
 		void EndRendering();
@@ -83,7 +77,7 @@ namespace lgx
 
 		void Reset();
 
-		std::unique_ptr<CommandBufferInternal> internal{};
+		InternalPtr<CommandBufferInternal> internal{};
 	};
 
 	void SubmitAndWait(GraphicsContext& ctx, CommandBuffer& cmd_buf);

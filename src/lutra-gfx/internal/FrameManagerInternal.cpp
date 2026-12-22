@@ -1,4 +1,5 @@
 #include "FrameManagerInternal.h"
+#include "MakeInternal.h"
 #include "GraphicsContextInternal.h"
 #include "CommonHelpers.h"
 
@@ -125,7 +126,7 @@ namespace lgx
 			   swapchain's resolution so they're left alone on recreation. */
 			if (res.cmd_buf.internal == nullptr)
 			{
-				res.cmd_buf.internal = std::make_unique<CommandBufferInternal>(ctx);
+				res.cmd_buf.internal = MakeInternal<CommandBufferInternal>(ctx);
 				res.frame_complete_fence = VkCheck(ctx.device->createFenceUnique({}));
 				res.image_release_sem = VkCheck(ctx.device->createSemaphoreUnique({}));
 			}

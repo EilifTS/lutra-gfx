@@ -1,19 +1,16 @@
 #include <lutra-gfx/Texture3D.h>
 
 #include "internal/Texture3DInternal.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
-	Texture3D::Texture3D() {}
+	template struct InternalDeleter<Texture3DInternal>;
 
 	Texture3D::Texture3D(GraphicsContext& ctx, const Texture3DInfo& info)
 	{
-		internal = std::make_unique<Texture3DInternal>(*ctx.internal, info);
+		internal = MakeInternal<Texture3DInternal>(*ctx.internal, info);
 	}
-
-	Texture3D::~Texture3D() {}
-	Texture3D::Texture3D(Texture3D&&) = default;
-	Texture3D& Texture3D::operator=(Texture3D&&) = default;
 
 	u32 Texture3D::Width() const { return internal->width; }
 	u32 Texture3D::Height() const { return internal->height; }

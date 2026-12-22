@@ -2,19 +2,16 @@
 
 #include "internal/DepthStencilBufferInternal.h"
 #include "internal/CommonHelpers.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
-	DepthStencilBuffer::DepthStencilBuffer(){}
+	template struct InternalDeleter<DepthStencilBufferInternal>;
 
 	DepthStencilBuffer::DepthStencilBuffer(GraphicsContext& ctx, u32 width, u32 height, DepthStencilFormat format)
 	{
-		internal = std::make_unique<DepthStencilBufferInternal>(*ctx.internal, width, height, convert_ds_format(format));
+		internal = MakeInternal<DepthStencilBufferInternal>(*ctx.internal, width, height, convert_ds_format(format));
 	}
-
-	DepthStencilBuffer::~DepthStencilBuffer() {}
-	DepthStencilBuffer::DepthStencilBuffer(DepthStencilBuffer&&) = default;
-	DepthStencilBuffer& DepthStencilBuffer::operator=(DepthStencilBuffer&&) = default;
 
 	u32 DepthStencilBuffer::Width() const {
 		return internal->width;

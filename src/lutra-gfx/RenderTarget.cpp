@@ -1,19 +1,16 @@
 #include <lutra-gfx/RenderTarget.h>
 
 #include "internal/RenderTargetInternal.h"
+#include "internal/MakeInternal.h"
 
 namespace lgx
 {
-	RenderTarget::RenderTarget() {}
+	template struct InternalDeleter<RenderTargetInternal>;
 
 	RenderTarget::RenderTarget(GraphicsContext& ctx, u32 width, u32 height)
 	{
-		internal = std::make_unique<RenderTargetInternal>(*ctx.internal, width, height);
+		internal = MakeInternal<RenderTargetInternal>(*ctx.internal, width, height);
 	}
-
-	RenderTarget::~RenderTarget() {}
-	RenderTarget::RenderTarget(RenderTarget&&) = default;
-	RenderTarget& RenderTarget::operator=(RenderTarget&&) = default;
 
 	u32 RenderTarget::Width() const {
 		return internal->width;

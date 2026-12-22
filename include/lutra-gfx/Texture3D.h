@@ -1,9 +1,9 @@
 #pragma once
 #include <algorithm>
-#include <memory>
 
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -49,16 +49,10 @@ namespace lgx
 	class Texture3D
 	{
 	public:
-		Texture3D();
+		Texture3D() = default;
 		Texture3D(GraphicsContext& ctx, const Texture3DInfo& info);
-		~Texture3D();
 
-		Texture3D(const Texture3D&) = delete;
-		Texture3D(Texture3D&&);
-		Texture3D& operator=(const Texture3D&) = delete;
-		Texture3D& operator=(Texture3D&&);
-
-		std::unique_ptr<Texture3DInternal> internal{};
+		InternalPtr<Texture3DInternal> internal{};
 
 		u32 Width() const;
 		u32 Height() const;

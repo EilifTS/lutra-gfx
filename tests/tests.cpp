@@ -6,10 +6,30 @@
 #include <lutra-gfx/ComputePipeline.h>
 #include <lutra-gfx/Image.h>
 #include <lutra-gfx/Texture3D.h>
+#include <lutra-gfx/Texture.h>
+#include <lutra-gfx/GraphicsPipeline.h>
+#include <lutra-gfx/DepthStencilBuffer.h>
+#include <lutra-gfx/FrameManager.h>
 #include <vector>
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <type_traits>
+
+template <typename T>
+constexpr bool is_move_only = !std::is_copy_constructible_v<T> && !std::is_copy_assignable_v<T>
+	&& std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T>;
+
+static_assert(is_move_only<lgx::Buffer>);
+static_assert(is_move_only<lgx::CommandBuffer>);
+static_assert(is_move_only<lgx::ComputePipeline>);
+static_assert(is_move_only<lgx::DepthStencilBuffer>);
+static_assert(is_move_only<lgx::FrameManager>);
+static_assert(is_move_only<lgx::GraphicsContext>);
+static_assert(is_move_only<lgx::GraphicsPipeline>);
+static_assert(is_move_only<lgx::RenderTarget>);
+static_assert(is_move_only<lgx::Texture>);
+static_assert(is_move_only<lgx::Texture3D>);
 
 TEST(Graphics, CreateContext)
 {

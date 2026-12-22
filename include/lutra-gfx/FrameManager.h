@@ -1,10 +1,10 @@
 #pragma once
-#include <memory>
 
 #include "CommonStructs.h"
 #include "GraphicsContext.h"
 #include "CommandBuffer.h"
 #include "Texture.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -14,12 +14,6 @@ namespace lgx
 	{
 	public:
 		FrameManager(GraphicsContext& ctx, u32 window_width, u32 window_height);
-		~FrameManager();
-
-		FrameManager(const FrameManager&) = delete;
-		FrameManager(FrameManager&&);
-		FrameManager& operator=(const FrameManager&) = delete;
-		FrameManager& operator=(FrameManager&&);
 
 		/* Returns false if no frame was started (swapchain needed recreating, e.g. after a
 		   resize, or the window is currently minimized) - skip rendering and EndFrame this
@@ -33,6 +27,6 @@ namespace lgx
 		CommandBuffer& GetCurrentCommandBuffer();
 		TextureView GetCurrentTetureView();
 
-		std::unique_ptr<FrameManagerInternal> internal{};
+		InternalPtr<FrameManagerInternal> internal{};
 	};
 }

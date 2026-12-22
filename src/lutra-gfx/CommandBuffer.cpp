@@ -11,20 +11,17 @@
 #include "internal/RenderTargetInternal.h"
 #include "internal/Texture3DInternal.h"
 #include "internal/ComputePipelineInternal.h"
+#include "internal/MakeInternal.h"
 #include <vector>
 
 namespace lgx
 {
-	CommandBuffer::CommandBuffer() {}
+	template struct InternalDeleter<CommandBufferInternal>;
+
 	CommandBuffer::CommandBuffer(GraphicsContext& ctx)
 	{
-		internal = std::make_unique<CommandBufferInternal>(*ctx.internal);
+		internal = MakeInternal<CommandBufferInternal>(*ctx.internal);
 	}
-
-	CommandBuffer::~CommandBuffer() {}
-
-	CommandBuffer::CommandBuffer(CommandBuffer&&) = default;
-	CommandBuffer& CommandBuffer::operator=(CommandBuffer&&) = default;
 
 	void CommandBuffer::BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear)
 	{
