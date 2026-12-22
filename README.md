@@ -21,3 +21,14 @@ set(LUTRA_GFX_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(lutra-gfx)
 
 ```
+
+## Using Vulkan directly
+The library hides Vulkan, but `lutra-gfx/Native.h` gives access to the handles behind its objects. Link to
+`lutra-gfx-native` instead of `lutra-gfx` to use it. The Vulkan functions come from volk, so do not link to the
+Vulkan loader yourself.
+
+```cpp
+#include <lutra-gfx/Native.h>
+
+vkCmdFillBuffer(lgx::GetVkCommandBuffer(cmd_buf), lgx::GetVkBuffer(buffer), 0, VK_WHOLE_SIZE, 0);
+```
