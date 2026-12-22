@@ -37,7 +37,7 @@ namespace lgx
 		/* How many mips the texture has, at least one. CalculateMipCount gives the whole chain. */
 		u32 mip_count{ 1 };
 
-		/* Lets compute shaders write to the texture, by binding a mip with BindStorageImage.
+		/* Lets compute shaders write to the texture, which get a mip from StorageIndex.
 		   The format has to support it on the GPU, which R8Snorm and R8Unorm only do on GPUs with
 		   extended storage image formats, nearly all of the desktop ones. */
 		bool storage{ false };
@@ -60,13 +60,13 @@ namespace lgx
 		u32 MipCount() const;
 		TextureFormat Format() const;
 
-		/* Every mip, to sample with CommandBuffer::BindTexture. The mip is picked in the shader with SampleLevel. */
+		/* Every mip */
 		TextureView DefaultView() const;
 
-		/* A single mip, for CommandBuffer::BindStorageImage, which can not take all of them. It can also be sampled. */
+		/* A single mip */
 		TextureView MipView(u32 mip) const;
 
-		/* The index in lgx::textures_3d of Bindless.hlsli, to sample every mip. Another texture can get the indices of
+		/* The index in lgx::textures_3d of Bindless.hlsli. The mip is picked in the shader with SampleLevel. Another texture can get the indices of
 		   a texture once it is destroyed. */
 		u32 Index() const;
 

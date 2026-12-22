@@ -1,4 +1,4 @@
-// The resources that shaders pick by the index that lutra-gfx gives them, for pipelines without bindings of their own.
+// The resources that shaders pick by the index that lutra-gfx gives them.
 //
 // The index has to be wrapped in NonUniformResourceIndex if it can differ between the threads of a dispatch or the
 // vertices and pixels of a draw. Storage images do not support that, their index always has to be the same.

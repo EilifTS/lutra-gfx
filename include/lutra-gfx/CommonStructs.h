@@ -1,6 +1,5 @@
 #pragma once
 #include <inttypes.h>
-#include <vector>
 
 using u32 = uint32_t;
 using u64 = uint64_t;
@@ -63,15 +62,6 @@ namespace lgx
 		return 0;
 	}
 
-	enum class SamplerType
-	{
-		None,
-		LinearClamp,
-		LinearWrap,
-		PointClamp,
-		PointWrap
-	};
-
 	/* Optional device features an app can ask for when creating a GraphicsContext. They are only
 	   enabled if the GPU supports them, so check GraphicsContext::EnabledFeatures() and have a
 	   fallback ready. Everything is off by default. */
@@ -95,35 +85,6 @@ namespace lgx
 		ComputeReadWrite,
 		TransferSrc,
 		TransferDst,
-
-		/* Reads of a uniform buffer, which ShaderRead does not cover */
-		UniformRead,
-	};
-
-	/* A single descriptor set binding, shared by GraphicsPipelineInfo and ComputePipelineInfo. */
-	struct PipelineBinding
-	{
-		enum class Type
-		{
-			Sampler,
-			SampledImage,
-			StorageImage,
-			UniformBuffer,
-			StorageBuffer,
-		};
-
-		enum class Stage
-		{
-			Vertex,
-			Fragment,
-			Compute,
-		};
-
-		u32 binding_index{};
-		Type type{};
-		u32 count{};
-		Stage stage{};
-		SamplerType sampler_type{};
 	};
 
 	struct GraphicsPipelineInfo
@@ -143,81 +104,17 @@ namespace lgx
 		/* Format of the color attachment this pipeline renders to */
 		ColorFormat color_format{ ColorFormat::RGBA8 };
 
-		/* Kept as a nested alias so existing code referring to GraphicsPipelineInfo::Binding
-		   keeps compiling unchanged. */
-		using Binding = PipelineBinding;
-
-		void AddImmutableSampler(u32 binding, SamplerType type, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::Sampler, 1, stage, type });
-		}
-		void AddTexture(u32 binding, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::SampledImage, 1, stage, SamplerType::None });
-		}
-		void AddTextures(u32 binding, u32 count, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::SampledImage, count, stage, SamplerType::None });
-		}
-		void AddStorageImage(u32 binding, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::StorageImage, 1, stage, SamplerType::None });
-		}
-		void AddStorageBuffer(u32 binding, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::StorageBuffer, 1, stage, SamplerType::None });
-		}
-		void AddUniformBuffer(u32 binding, Binding::Stage stage)
-		{
-			bindings.push_back({ binding, Binding::Type::UniformBuffer, 1, stage, SamplerType::None });
-		}
-
 		/* The size in bytes of the push constants of the shaders, which CommandBuffer::PushConstants sets.
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). Both shaders can read them. */
 		u32 push_constant_size{};
-
-		/* Leave this empty to have the shaders pick resources by index, see Bindless.hlsli */
-		std::vector<Binding> bindings{};
 	};
 
-	/* Every binding is implicitly Stage::Compute, so unlike GraphicsPipelineInfo there's no
-	   stage parameter to pass. */
 	struct ComputePipelineInfo
 	{
 		const char* cs_name{};
 
-		using Binding = PipelineBinding;
-
-		void AddImmutableSampler(u32 binding, SamplerType type)
-		{
-			bindings.push_back({ binding, Binding::Type::Sampler, 1, Binding::Stage::Compute, type });
-		}
-		void AddTexture(u32 binding)
-		{
-			bindings.push_back({ binding, Binding::Type::SampledImage, 1, Binding::Stage::Compute, SamplerType::None });
-		}
-		void AddTextures(u32 binding, u32 count)
-		{
-			bindings.push_back({ binding, Binding::Type::SampledImage, count, Binding::Stage::Compute, SamplerType::None });
-		}
-		void AddStorageImage(u32 binding)
-		{
-			bindings.push_back({ binding, Binding::Type::StorageImage, 1, Binding::Stage::Compute, SamplerType::None });
-		}
-		void AddStorageBuffer(u32 binding)
-		{
-			bindings.push_back({ binding, Binding::Type::StorageBuffer, 1, Binding::Stage::Compute, SamplerType::None });
-		}
-		void AddUniformBuffer(u32 binding)
-		{
-			bindings.push_back({ binding, Binding::Type::UniformBuffer, 1, Binding::Stage::Compute, SamplerType::None });
-		}
-
 		/* The size in bytes of the push constants of the shader, which CommandBuffer::PushConstants sets.
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). */
 		u32 push_constant_size{};
-
-		/* Leave this empty to have the shaders pick resources by index, see Bindless.hlsli */
-		std::vector<Binding> bindings{};
 	};
 }

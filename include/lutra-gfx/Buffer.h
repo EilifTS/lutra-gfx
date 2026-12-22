@@ -12,7 +12,6 @@ namespace lgx
 	enum class BufferType
 	{
 		StorageBuffer,
-		UniformBuffer,
 	};
 
 	class Buffer
@@ -25,7 +24,7 @@ namespace lgx
 
 		u64 Size() const;
 
-		/* The index of a storage buffer in Bindless.hlsli, which another buffer can get once this one is destroyed.
+		/* The index among the storage buffers of Bindless.hlsli, which another buffer can get once this one is destroyed.
 		   Shaders only see the start of a buffer that is larger than what the GPU supports for a storage buffer. */
 		u32 Index() const;
 

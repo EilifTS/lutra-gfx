@@ -32,15 +32,6 @@ namespace lgx
 
 	void CommandBuffer::BindPipeline(GraphicsPipeline& pipeline) { internal->BindPipeline(*pipeline.internal); };
 	void CommandBuffer::BindPipeline(ComputePipeline& pipeline) { internal->BindComputePipeline(*pipeline.internal); };
-	void CommandBuffer::BindBuffer(Buffer& buffer, u32 binding) { internal->BindBuffer(*buffer.internal, binding, 0, whole_size); };
-	void CommandBuffer::BindBuffer(Buffer& buffer, u32 binding, u64 offset, u64 size) { internal->BindBuffer(*buffer.internal, binding, offset, size); };
-	void CommandBuffer::BindTexture(TextureView view, u32 binding) { internal->BindTexture(*reinterpret_cast<vk::ImageView*>(&view), binding); };
-	void CommandBuffer::BindTextures(std::span<TextureView> views, u32 binding)
-	{
-		std::span<vk::ImageView>* vk_views = reinterpret_cast<std::span<vk::ImageView>*>(&views);
-		internal->BindTextures(*vk_views, binding);
-	};
-	void CommandBuffer::BindStorageImage(TextureView texture, u32 binding) { internal->BindStorageImage(*reinterpret_cast<vk::ImageView*>(&texture), binding); };
 
 	void CommandBuffer::ScheduleUpload(const void* src_ptr, u64 size, Buffer& dst_buffer, u64 dst_offset) { internal->ScheduleUpload(src_ptr, size, *dst_buffer.internal, dst_offset); };
 	void CommandBuffer::CopyBuffer(Buffer& src_buffer, Buffer& dst_buffer, u64 size, u64 src_offset, u64 dst_offset) { internal->CopyBuffer(*src_buffer.internal, *dst_buffer.internal, size, src_offset, dst_offset); };

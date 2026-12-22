@@ -110,12 +110,13 @@ TEST(Graphics, ComputeDoubleBuffer)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/DoubleBuffer.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t buffer_index = buffer.Index();
 	lgx::CommandBuffer compute_cmd_buf(ctx);
 	compute_cmd_buf.BindPipeline(pipeline);
-	compute_cmd_buf.BindBuffer(buffer, 0);
+	compute_cmd_buf.PushConstants(&buffer_index, sizeof(buffer_index));
 	compute_cmd_buf.Dispatch(element_count, 1, 1);
 	compute_cmd_buf.Barrier(buffer, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, compute_cmd_buf);
@@ -142,14 +143,15 @@ TEST(Graphics, ComputeIntegerAtomics)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/AtomicCounter.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t buffer_index = buffer.Index();
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.ScheduleUpload(zeros.data(), zeros.size() * sizeof(int32_t), buffer);
 	cmd_buf.Barrier(buffer, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ComputeReadWrite);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(buffer, 0);
+	cmd_buf.PushConstants(&buffer_index, sizeof(buffer_index));
 	cmd_buf.Dispatch(group_count, 1, 1);
 	cmd_buf.Barrier(buffer, lgx::ResourceUsage::ComputeReadWrite, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, cmd_buf);
@@ -191,14 +193,15 @@ TEST(Graphics, ComputeFloatAtomicAdd)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/FloatAtomicAdd.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t buffer_index = buffer.Index();
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.ScheduleUpload(zeros.data(), zeros.size() * sizeof(float), buffer);
 	cmd_buf.Barrier(buffer, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ComputeReadWrite);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(buffer, 0);
+	cmd_buf.PushConstants(&buffer_index, sizeof(buffer_index));
 	cmd_buf.Dispatch(group_count, 1, 1);
 	cmd_buf.Barrier(buffer, lgx::ResourceUsage::ComputeReadWrite, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, cmd_buf);
@@ -212,8 +215,8 @@ TEST(Graphics, ComputeFloatAtomicAdd)
 	EXPECT_EQ(result[1], static_cast<float>(thread_count * (thread_count - 1) / 2));
 }
 
-/* A simulation step needs a handful of dispatches, each with its own pipeline bind, so a frame
-   can easily need more descriptor sets than fit in one descriptor pool. */
+/* A simulation step needs a handful of dispatches, each with its own pipeline bind, so a frame can easily have
+   hundreds of them. */
 TEST(Graphics, ComputeManyDispatches)
 {
 	lgx::GraphicsContext ctx("Test context");
@@ -227,12 +230,13 @@ TEST(Graphics, ComputeManyDispatches)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/AtomicCounter.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t buffer_index = buffer.Index();
 	lgx::CommandBuffer cmd_buf(ctx);
 
-	/* Record the same work twice, with a reset in between, to make sure the descriptor pools are reused */
+	/* Record the same work twice, with a reset in between, to make sure a command buffer can be reused */
 	for (uint32_t round = 0; round < 2; round++)
 	{
 		cmd_buf.Reset();
@@ -241,7 +245,7 @@ TEST(Graphics, ComputeManyDispatches)
 		for (uint32_t i = 0; i < dispatch_count; i++)
 		{
 			cmd_buf.BindPipeline(pipeline);
-			cmd_buf.BindBuffer(buffer, 0);
+			cmd_buf.PushConstants(&buffer_index, sizeof(buffer_index));
 			cmd_buf.Dispatch(1, 1, 1);
 			cmd_buf.Barrier(buffer, lgx::ResourceUsage::ComputeReadWrite, lgx::ResourceUsage::ComputeReadWrite);
 		}
@@ -407,15 +411,16 @@ TEST(Texture3D, ComputeStorageWrite_ToOneMip_LeavesTheOthersAlone)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/Texture3DFill.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageImage(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t image_index = texture.StorageIndex(1);
 	const std::vector<float> mip0_data(8 * 4 * 4, -1.0f);
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.ScheduleUpload(mip0_data.data(), texture, 0);
 	cmd_buf.Barrier(texture, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ComputeWrite);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindStorageImage(texture.MipView(1), 0);
+	cmd_buf.PushConstants(&image_index, sizeof(image_index));
 	cmd_buf.Dispatch(1, 1, 1);
 	cmd_buf.Barrier(texture, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, cmd_buf);
@@ -450,10 +455,8 @@ namespace
 		const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/Texture3DSample.cs.spv";
 		lgx::ComputePipelineInfo pipeline_info{};
 		pipeline_info.cs_name = cs_path.c_str();
-		pipeline_info.AddTexture(0);
-		pipeline_info.AddImmutableSampler(1, lgx::SamplerType::LinearClamp);
-		pipeline_info.AddStorageBuffer(2);
-		pipeline_info.AddStorageBuffer(3);
+		const uint32_t constants[3] = { texture.Index(), query_buffer.Index(), result_buffer.Index() };
+		pipeline_info.push_constant_size = sizeof(constants);
 		lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
 		lgx::CommandBuffer cmd_buf(ctx);
@@ -461,9 +464,7 @@ namespace
 		cmd_buf.Barrier(query_buffer, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ShaderRead);
 		cmd_buf.Barrier(texture, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ShaderRead);
 		cmd_buf.BindPipeline(pipeline);
-		cmd_buf.BindTexture(texture.DefaultView(), 0);
-		cmd_buf.BindBuffer(query_buffer, 2);
-		cmd_buf.BindBuffer(result_buffer, 3);
+		cmd_buf.PushConstants(constants, sizeof(constants));
 		cmd_buf.Dispatch(query_count, 1, 1);
 		cmd_buf.Barrier(result_buffer, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
 		lgx::SubmitAndWait(ctx, cmd_buf);
@@ -565,12 +566,13 @@ TEST(Texture3D, SnormStorageWrite_ThenSample_ReadsWhatTheShaderWrote)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/Texture3DFillSnorm.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageImage(0);
+	pipeline_info.push_constant_size = sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
+	const uint32_t image_index = texture.StorageIndex(0);
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindStorageImage(texture.MipView(0), 0);
+	cmd_buf.PushConstants(&image_index, sizeof(image_index));
 	cmd_buf.Dispatch(1, 1, 1);
 	cmd_buf.Barrier(texture, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, cmd_buf);
@@ -607,9 +609,9 @@ namespace
 	}
 
 	/* Makes a storage buffer with these words in it, ready to be used by anything */
-	lgx::Buffer CreateWordBuffer(lgx::GraphicsContext& ctx, const std::vector<uint32_t>& words, lgx::BufferType type = lgx::BufferType::StorageBuffer)
+	lgx::Buffer CreateWordBuffer(lgx::GraphicsContext& ctx, const std::vector<uint32_t>& words)
 	{
-		lgx::Buffer buffer(ctx, words.size() * sizeof(uint32_t), type);
+		lgx::Buffer buffer(ctx, words.size() * sizeof(uint32_t), lgx::BufferType::StorageBuffer);
 		lgx::CommandBuffer cmd_buf(ctx);
 		cmd_buf.ScheduleUpload(words.data(), words.size() * sizeof(uint32_t), buffer);
 		lgx::SubmitAndWait(ctx, cmd_buf);
@@ -617,16 +619,10 @@ namespace
 	}
 }
 
-TEST(Buffer, ContextLimits_AreUsableForOffsetsAndPushConstants)
+TEST(Graphics, MaxPushConstantsSize_IsAtLeastWhatVulkanGuarantees)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	const uint32_t uniform_alignment = ctx.MinUniformBufferOffsetAlignment();
-	const uint32_t storage_alignment = ctx.MinStorageBufferOffsetAlignment();
-	EXPECT_GT(uniform_alignment, 0u);
-	EXPECT_EQ(uniform_alignment & (uniform_alignment - 1), 0u);
-	EXPECT_GT(storage_alignment, 0u);
-	EXPECT_EQ(storage_alignment & (storage_alignment - 1), 0u);
 	EXPECT_GE(ctx.MaxPushConstantsSize(), 128u);
 }
 
@@ -694,70 +690,6 @@ TEST(Buffer, FillBuffer_WholeSize_SetsEverythingFromTheOffset)
 	EXPECT_EQ(DownloadWords(ctx, buffer, 8), (std::vector<uint32_t>{ 1, 1, 1, 1, 7, 7, 7, 7 }));
 }
 
-TEST(Buffer, BindBuffer_WithAnOffset_ShaderSeesOnlyThatPart)
-{
-	lgx::GraphicsContext ctx("Test context");
-
-	/* Three slots, where the one in the middle is what the shader gets as its whole buffer */
-	const uint32_t slot_words = ctx.MinStorageBufferOffsetAlignment() / sizeof(uint32_t);
-	std::vector<uint32_t> words(3 * slot_words);
-	for (uint32_t i = 0; i < words.size(); i++)
-	{
-		words[i] = i + 1;
-	}
-	lgx::Buffer buffer = CreateWordBuffer(ctx, words);
-
-	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/DoubleBuffer.cs.spv";
-	lgx::ComputePipelineInfo pipeline_info{};
-	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddStorageBuffer(0);
-	lgx::ComputePipeline pipeline(ctx, pipeline_info);
-
-	constexpr uint32_t part_words = 4;
-	lgx::CommandBuffer cmd_buf(ctx);
-	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(buffer, 0, slot_words * sizeof(uint32_t), part_words * sizeof(uint32_t));
-	cmd_buf.Dispatch(part_words, 1, 1);
-	cmd_buf.Barrier(buffer, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
-	lgx::SubmitAndWait(ctx, cmd_buf);
-
-	std::vector<uint32_t> expected = words;
-	for (uint32_t i = slot_words; i < slot_words + part_words; i++)
-	{
-		expected[i] = words[i] * 2;
-	}
-	EXPECT_EQ(DownloadWords(ctx, buffer, static_cast<uint32_t>(words.size())), expected);
-}
-
-TEST(Buffer, UniformBuffer_AtAnOffset_IsReadByTheShaderAfterAUniformReadBarrier)
-{
-	lgx::GraphicsContext ctx("Test context");
-
-	const uint32_t alignment = ctx.MinUniformBufferOffsetAlignment();
-	lgx::Buffer uniform_buffer(ctx, 2 * alignment, lgx::BufferType::UniformBuffer);
-	lgx::Buffer results = CreateWordBuffer(ctx, std::vector<uint32_t>(4, 0));
-
-	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/UniformCopy.cs.spv";
-	lgx::ComputePipelineInfo pipeline_info{};
-	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.AddUniformBuffer(0);
-	pipeline_info.AddStorageBuffer(1);
-	lgx::ComputePipeline pipeline(ctx, pipeline_info);
-
-	const std::vector<uint32_t> values = { 5, 6, 7, 8 };
-	lgx::CommandBuffer cmd_buf(ctx);
-	cmd_buf.ScheduleUpload(values.data(), values.size() * sizeof(uint32_t), uniform_buffer, alignment);
-	cmd_buf.Barrier(uniform_buffer, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::UniformRead);
-	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(uniform_buffer, 0, alignment, values.size() * sizeof(uint32_t));
-	cmd_buf.BindBuffer(results, 1);
-	cmd_buf.Dispatch(1, 1, 1);
-	cmd_buf.Barrier(results, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
-	lgx::SubmitAndWait(ctx, cmd_buf);
-
-	EXPECT_EQ(DownloadWords(ctx, results, 4), values);
-}
-
 TEST(Buffer, PushConstants_ChangeBetweenDispatches)
 {
 	lgx::GraphicsContext ctx("Test context");
@@ -767,16 +699,16 @@ TEST(Buffer, PushConstants_ChangeBetweenDispatches)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/PushConstants.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.push_constant_size = 2 * sizeof(uint32_t);
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = 3 * sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
-	/* The shader writes value * 2 at index */
+	/* The shader writes value * 2 at index, in the buffer that is set once for both dispatches */
+	const uint32_t results_index = results.Index();
 	const uint32_t first[2] = { 0, 10 };
 	const uint32_t second[2] = { 3, 21 };
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(results, 0);
+	cmd_buf.PushConstants(&results_index, sizeof(results_index), 2 * sizeof(uint32_t));
 	cmd_buf.PushConstants(first, sizeof(first));
 	cmd_buf.Dispatch(1, 1, 1);
 	cmd_buf.PushConstants(second, sizeof(second));

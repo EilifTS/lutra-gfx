@@ -1,17 +1,19 @@
+#include <lutra-gfx/Bindless.hlsli>
+
 struct Constants
 {
     uint index;
     uint value;
+    uint results;
 };
 
 [[vk::push_constant]]
 Constants constants;
 
-[[vk::binding(0, 0)]]
-RWStructuredBuffer<uint> results;
+LGX_STORAGE_BUFFERS RWStructuredBuffer<uint> result_buffers[];
 
 [numthreads(1, 1, 1)]
 void CS()
 {
-    results[constants.index] = constants.value * 2;
+    result_buffers[constants.results][constants.index] = constants.value * 2;
 }

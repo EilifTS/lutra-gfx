@@ -1,5 +1,4 @@
 #pragma once
-#include <span>
 #include "CommonStructs.h"
 #include "Texture.h"
 #include "InternalPtr.h"
@@ -25,24 +24,10 @@ namespace lgx
 		void BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear);
 		void EndRendering();
 
+
+		/* The shaders pick resources by index, see Bindless.hlsli. Give them the indices with PushConstants. */
 		void BindPipeline(GraphicsPipeline& pipeline);
 		void BindPipeline(ComputePipeline& pipeline);
-
-		/* The Bind functions below are only for pipelines with bindings. Without them, give the shaders the indices of the
-		   resources, for example with PushConstants. */
-		void BindBuffer(Buffer& buffer, u32 binding);
-
-		/* Binds a part of a buffer, so one buffer can hold many things. The offset has to be a multiple of
-		   GraphicsContext::MinUniformBufferOffsetAlignment() for a uniform buffer and of
-		   MinStorageBufferOffsetAlignment() for a storage buffer. A shader sees the part as the whole buffer. */
-		void BindBuffer(Buffer& buffer, u32 binding, u64 offset, u64 size = whole_size);
-		void BindTexture(TextureView texture, u32 binding);
-		void BindTextures(std::span<TextureView> textures, u32 binding);
-
-		/* Binds a texture/render target for a compute shader to write via imageStore. The
-		   resource must have been created with storage-image support (RenderTarget already
-		   is; Texture is not, since it's meant to hold data uploaded from the CPU). */
-		void BindStorageImage(TextureView texture, u32 binding);
 
 		/* Copies size bytes to the buffer, starting dst_offset bytes into it */
 		void ScheduleUpload(const void* src_ptr, u64 size, Buffer& dst_buffer, u64 dst_offset = 0);

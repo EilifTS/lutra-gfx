@@ -53,15 +53,13 @@ namespace lgx
 			return { vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferRead };
 		case ResourceUsage::TransferDst:
 			return { vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferWrite };
-		case ResourceUsage::UniformRead:
-			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eUniformRead };
 		}
 		assert(0);
 		return {};
 	}
 
 	CommandBufferInternal::CommandBufferInternal(GraphicsContextInternal& ctx)
-		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size), descriptor_allocator(ctx)
+		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size)
 	{
 		/* Create command buffer */
 		const vk::CommandBufferAllocateInfo allocate_info{
@@ -145,64 +143,16 @@ namespace lgx
 	{
 		bound_pipeline = &pipeline;
 		bound_compute_pipeline = nullptr;
-		descriptor_write_cache.Clear();
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline.GetPipeline());
-
-		needs_descriptor_set_bind = !pipeline.UsesResourceTable();
-		if (pipeline.UsesResourceTable())
-		{
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
-		}
+		cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
 	}
 
 	void CommandBufferInternal::BindComputePipeline(ComputePipelineInternal& pipeline)
 	{
 		bound_compute_pipeline = &pipeline;
 		bound_pipeline = nullptr;
-		descriptor_write_cache.Clear();
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eCompute, pipeline.GetPipeline());
-
-		needs_descriptor_set_bind = !pipeline.UsesResourceTable();
-		if (pipeline.UsesResourceTable())
-		{
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
-		}
-	}
-
-	bool CommandBufferInternal::uses_resource_table() const
-	{
-		return bound_compute_pipeline != nullptr ? bound_compute_pipeline->UsesResourceTable() : bound_pipeline != nullptr && bound_pipeline->UsesResourceTable();
-	}
-
-	void CommandBufferInternal::BindBuffer(BufferInternal& buffer, u32 binding, u64 offset, u64 size)
-	{
-		assert(!uses_resource_table());
-
-		const u64 range = size == whole_size ? buffer.Size() - offset : size;
-		assert(offset + range <= buffer.Size());
-
-		const u64 alignment = buffer.IsUniform() ? ctx->limits.minUniformBufferOffsetAlignment : ctx->limits.minStorageBufferOffsetAlignment;
-		assert(offset % alignment == 0);
-
-		descriptor_write_cache.AddBufferWrite(binding, buffer.buffer.GetBuffer(), offset, range, buffer.IsUniform());
-	}
-
-	void CommandBufferInternal::BindTexture(vk::ImageView view, u32 binding)
-	{
-		assert(!uses_resource_table());
-		descriptor_write_cache.AddImageWrite(binding, view);
-	}
-
-	void CommandBufferInternal::BindTextures(std::span<vk::ImageView> views, u32 binding)
-	{
-		assert(!uses_resource_table());
-		descriptor_write_cache.AddImageArrayWrite(binding, views);
-	}
-
-	void CommandBufferInternal::BindStorageImage(vk::ImageView view, u32 binding)
-	{
-		assert(!uses_resource_table());
-		descriptor_write_cache.AddStorageImageWrite(binding, view);
+		cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
 	}
 
 	void CommandBufferInternal::ScheduleUpload(const void* src_ptr, u64 size, BufferInternal& dst_buffer, u64 dst_offset)
@@ -376,17 +326,6 @@ namespace lgx
 	{
 		assert(bound_pipeline != nullptr);
 
-		if (needs_descriptor_set_bind || descriptor_write_cache.IsDirty())
-		{
-			vk::DescriptorSet descriptor_set = descriptor_allocator.Alloc(bound_pipeline->GetDescriptorSetLayout());
-			if (descriptor_write_cache.IsDirty())
-			{
-				descriptor_write_cache.Flush(*ctx->device, descriptor_set);
-			}
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, bound_pipeline->GetPipelineLayout(), 0, descriptor_set, {});
-			needs_descriptor_set_bind = false;
-		}
-
 		cmd_buf->draw(vertex_count, instance_count, 0, 0);
 	}
 
@@ -394,25 +333,12 @@ namespace lgx
 	{
 		assert(bound_compute_pipeline != nullptr);
 
-		if (needs_descriptor_set_bind || descriptor_write_cache.IsDirty())
-		{
-			vk::DescriptorSet descriptor_set = descriptor_allocator.Alloc(bound_compute_pipeline->GetDescriptorSetLayout());
-			if (descriptor_write_cache.IsDirty())
-			{
-				descriptor_write_cache.Flush(*ctx->device, descriptor_set);
-			}
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, bound_compute_pipeline->GetPipelineLayout(), 0, descriptor_set, {});
-			needs_descriptor_set_bind = false;
-		}
-
 		cmd_buf->dispatch(x, y, z);
 	}
 
 	void CommandBufferInternal::Reset()
 	{
 		buffer_memory_allocator.Reset(*ctx);
-		descriptor_allocator.Reset();
-		needs_descriptor_set_bind = true;
 		VkCheck(cmd_buf->reset(vk::CommandBufferResetFlagBits::eReleaseResources));
 
 		/* Begin command buffer */

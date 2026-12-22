@@ -1,8 +1,17 @@
-[[vk::binding(0, 0)]]
-RWStructuredBuffer<uint> data;
+#include <lutra-gfx/Bindless.hlsli>
+
+struct Constants
+{
+    uint buffer_index;
+};
+
+[[vk::push_constant]]
+Constants constants;
+
+LGX_STORAGE_BUFFERS RWStructuredBuffer<uint> buffers[];
 
 [numthreads(1, 1, 1)]
 void CS(uint3 id : SV_DispatchThreadID)
 {
-    data[id.x] = data[id.x] * 2;
+    buffers[constants.buffer_index][id.x] = buffers[constants.buffer_index][id.x] * 2;
 }
