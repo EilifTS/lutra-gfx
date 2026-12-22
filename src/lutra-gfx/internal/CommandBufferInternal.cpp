@@ -85,7 +85,7 @@ namespace lgx
 		const float clear_depth = 0.0f;
 
 		const vk::ClearValue vk_clear_color{
-			.color = clear_color,
+			.color = { .float32 = clear_color },
 		};
 
 		const vk::ClearValue vk_clear_depth{
