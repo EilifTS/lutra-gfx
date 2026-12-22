@@ -48,17 +48,6 @@ dispatch has to be wrapped in `NonUniformResourceIndex`.
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
 `VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
 
-## Using Vulkan directly
-The library hides Vulkan, but `lutra-gfx/Native.h` gives access to the handles behind its objects. Link to
-`lutra-gfx-native` instead of `lutra-gfx` to use it. The Vulkan functions come from volk, so do not link to the
-Vulkan loader yourself.
-
-```cpp
-#include <lutra-gfx/Native.h>
-
-vkCmdFillBuffer(lgx::GetVkCommandBuffer(cmd_buf), lgx::GetVkBuffer(buffer), 0, VK_WHOLE_SIZE, 0);
-```
-
 ## Compiling the shaders
 The compiled shaders of the samples and tests are committed, so you only need DXC to change them. If it is not in the
 path or the Vulkan SDK, configure with `-DLUTRA_GFX_DXC=<path to dxc>`. Then compile all of them with:

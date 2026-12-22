@@ -149,10 +149,6 @@ endif()
 target_include_directories(lutra-gfx PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(lutra-gfx PRIVATE cxx_std_20)
 
-# Opt-in target for lutra-gfx/Native.h, the only public header that needs Vulkan
-add_library(lutra-gfx-native INTERFACE)
-target_link_libraries(lutra-gfx-native INTERFACE lutra-gfx Vulkan-Headers volk_headers)
-
 # Detect MACOS and enable Vulkan portability
 if(APPLE)
 target_compile_definitions(lutra-gfx PRIVATE ENABLE_PORTABILITY=1)
