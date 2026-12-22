@@ -22,6 +22,9 @@ namespace lgx
 
 		TextureView DefaultView() const;
 
+		/* The index in lgx::textures_2d of Bindless.hlsli, which another texture can get once this one is destroyed */
+		u32 Index() const;
+
 #ifdef USE_IMGUI
 		void* GetImGuiID() const;
 #endif

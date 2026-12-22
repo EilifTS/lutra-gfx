@@ -176,6 +176,7 @@ namespace lgx
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). Both shaders can read them. */
 		u32 push_constant_size{};
 
+		/* Leave this empty to have the shaders pick resources by index, see Bindless.hlsli */
 		std::vector<Binding> bindings{};
 	};
 
@@ -216,6 +217,7 @@ namespace lgx
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). */
 		u32 push_constant_size{};
 
+		/* Leave this empty to have the shaders pick resources by index, see Bindless.hlsli */
 		std::vector<Binding> bindings{};
 	};
 }

@@ -54,6 +54,8 @@ namespace lgx
 		void Reset();
 
 	private:
+		bool uses_resource_table() const;
+
 		GraphicsContextInternal* ctx{};
 
 		BufferMemoryAllocator buffer_memory_allocator{};
@@ -68,7 +70,8 @@ namespace lgx
 		   different pipeline layout (after BindPipeline/BindComputePipeline) or have been
 		   invalidated (after Reset). Graphics and compute binds are mutually exclusive within
 		   a command buffer here - binding one clears the other, and they share this one flag
-		   and the one DescriptorWriteCache rather than tracking each bind point separately. */
+		   and the one DescriptorWriteCache rather than tracking each bind point separately.
+		   Not needed for the resource table, which is bound together with the pipeline. */
 		bool needs_descriptor_set_bind{ true };
 	};
 

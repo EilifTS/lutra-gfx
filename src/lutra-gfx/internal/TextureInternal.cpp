@@ -48,6 +48,7 @@ namespace lgx
 		};
 
 		view = VkCheck(ctx.device->createImageViewUnique(view_info));
+		sampled_slot = ctx.resource_table->AddSampledImage(*view);
 
 		/* Initialize ImGui resources, but only if ImGuiWrapper::Initialize() has actually run -
 		   otherwise ImGui's Vulkan backend isn't set up and this would crash. */

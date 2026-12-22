@@ -24,6 +24,9 @@ namespace lgx
 
 		VMABuffer buffer;
 
+		/* Only for storage buffers */
+		ResourceSlot storage_slot{};
+
 	private:
 		u64 size{};
 		bool is_uniform_buffer{};

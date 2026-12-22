@@ -21,6 +21,11 @@ namespace lgx
 		vma_info.flags = vma_flags;
 
 		buffer = VMACreateBuffer(ctx.vma_allocator, &buffer_info, &vma_info, nullptr);
+
+		if (usage & vk::BufferUsageFlagBits::eStorageBuffer)
+		{
+			storage_slot = ctx.resource_table->AddStorageBuffer(buffer.GetBuffer(), size);
+		}
 	}
 
 	void* BufferInternal::Map(vk::Device device)

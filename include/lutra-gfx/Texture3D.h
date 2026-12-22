@@ -65,5 +65,12 @@ namespace lgx
 
 		/* A single mip, for CommandBuffer::BindStorageImage, which can not take all of them. It can also be sampled. */
 		TextureView MipView(u32 mip) const;
+
+		/* The index in lgx::textures_3d of Bindless.hlsli, to sample every mip. Another texture can get the indices of
+		   a texture once it is destroyed. */
+		u32 Index() const;
+
+		/* The index of a mip among the storage images of Bindless.hlsli, only for a texture created with storage */
+		u32 StorageIndex(u32 mip) const;
 	};
 }

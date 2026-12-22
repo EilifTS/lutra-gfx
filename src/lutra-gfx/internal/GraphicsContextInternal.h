@@ -1,13 +1,15 @@
 #pragma once
 #include <lutra-gfx/Window.h>
+#include "ResourceTable.h"
 #include "VulkanHPP.h"
+#include <memory>
 #include <utility>
 #include <vector>
 
 namespace lgx
 {
-	/* Picks the first device that has all of the extensions and a queue family for graphics, which can also present to
-	   the surface unless that is null. Stops the program with the reason for each device if there is none. */
+	/* Picks the first device that has all of the extensions, what a ResourceTable needs and a queue family for graphics,
+	   which can also present to the surface unless that is null. Stops the program with the reason for each device if there is none. */
 	std::pair<vk::PhysicalDevice, u32> select_physical_device_and_queue_family(vk::Instance instance, vk::SurfaceKHR surface, const std::vector<const char*>& required_extensions);
 
 	class GraphicsContextInternal
@@ -39,6 +41,8 @@ namespace lgx
 		VmaAllocator vma_allocator{};
 
 		vk::UniqueCommandPool cmd_pool{};
+
+		std::unique_ptr<ResourceTable> resource_table{};
 
 	private:
 		void init(const char* app_name, const Window* window, const GraphicsFeatures& requested_features);

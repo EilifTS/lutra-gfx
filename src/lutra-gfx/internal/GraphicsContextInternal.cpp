@@ -253,6 +253,13 @@ namespace lgx
 				continue;
 			}
 
+			const char* missing_support = FindMissingResourceTableSupport(pd);
+			if (missing_support != nullptr)
+			{
+				rejected_devices += "\n  " + device_name + ": does not support " + missing_support;
+				continue;
+			}
+
 			const std::optional<u32> queue_family_index = find_queue_family(pd, surface);
 			if (!queue_family_index)
 			{
@@ -301,8 +308,12 @@ namespace lgx
 			}
 		}
 
-		vk::PhysicalDeviceVulkan13Features features13{
+		vk::PhysicalDeviceVulkan12Features features12{
 			.pNext = enabled_features.shader_buffer_float_atomic_add ? &atomic_float_features : nullptr,
+		};
+
+		vk::PhysicalDeviceVulkan13Features features13{
+			.pNext = &features12,
 			.dynamicRendering = true,
 		};
 
@@ -313,6 +324,8 @@ namespace lgx
 				.shaderStorageImageExtendedFormats = physical_device.getFeatures().shaderStorageImageExtendedFormats,
 			},
 		};
+
+		EnableResourceTableFeatures(features2.features, features12);
 
 		const vk::DeviceCreateInfo device_info{
 			.pNext = &features2,
@@ -426,5 +439,7 @@ namespace lgx
 			.queueFamilyIndex = queue_family_index,
 		};
 		cmd_pool = VkCheck(device->createCommandPoolUnique(pool_info));
+
+		resource_table = std::make_unique<ResourceTable>(*device, limits.maxStorageBufferRange);
 	}
 }
