@@ -15,3 +15,8 @@ target_compile_definitions(tests PRIVATE TESTS_SHADER_DIR="${CMAKE_CURRENT_SOURC
 
 include(GoogleTest)
 gtest_discover_tests(tests)
+
+set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
+foreach(COMPUTE_SHADER AtomicCounter DoubleBuffer FloatAtomicAdd PushConstants Texture3DFill Texture3DFillSnorm Texture3DSample UniformCopy)
+    lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
+endforeach()
