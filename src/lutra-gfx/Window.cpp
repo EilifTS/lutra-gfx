@@ -1,12 +1,11 @@
 #include <stdexcept>
 #include <cassert>
-#include <cstdlib>
-#include <iostream>
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
 #include <lutra-gfx/Window.h>
+#include "internal/FatalError.h"
 
 static int global_window_count = 0;
 
@@ -188,17 +187,15 @@ namespace lgx
 			const bool glfw_init_ok = glfwInit();
 			if (!glfw_init_ok)
 			{
-				std::cerr << "Failed to initialize GLFW" << std::endl;
+				FatalError("Failed to initialize GLFW");
 			}
-			assert(glfw_init_ok);
 		}
 		global_window_count++;
 
 		const bool vulkan_supported = glfwVulkanSupported();
 		if (!vulkan_supported)
 		{
-			std::cerr << "GLFW with Vulkan is not supported on this system" << std::endl;
-			std::abort();
+			FatalError("GLFW with Vulkan is not supported on this system");
 		}
 
 		/* No OpenGL context */
@@ -206,9 +203,8 @@ namespace lgx
 		glfw_window = glfwCreateWindow(width, height, window_name.c_str(), nullptr, nullptr);
 		if (!glfw_window)
 		{
-			std::cerr << "Failed to create window" << std::endl;
+			FatalError("Failed to create window");
 		}
-		assert(glfw_window);
 
 		glfwSetKeyCallback(glfw_window, GLFWKeyCallback);
 		glfwSetCursorPosCallback(glfw_window, GLFWMouseMoveCallback);
