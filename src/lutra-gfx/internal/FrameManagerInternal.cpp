@@ -66,7 +66,8 @@ namespace lgx
 		/* Select the swapchain image count, default to 3 for now */
 		constexpr u32 surface_count = 3;
 		assert(surface_count >= surface_caps.minImageCount);
-		assert(surface_count <= surface_caps.maxImageCount);
+		/* A max image count of zero means that there is no limit */
+		assert(surface_caps.maxImageCount == 0 || surface_count <= surface_caps.maxImageCount);
 
 		/* Select pre-transform, hopefully identity is available in most drivers */
 		constexpr vk::SurfaceTransformFlagBitsKHR pre_transform = vk::SurfaceTransformFlagBitsKHR::eIdentity;
