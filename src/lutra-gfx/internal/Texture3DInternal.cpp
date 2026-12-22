@@ -58,9 +58,14 @@ namespace lgx
 		vma_image = VMACreateImage(ctx.vma_allocator, &image_info, &vma_info, nullptr);
 
 		view = create_view(*ctx.device, vma_image.GetImage(), format, 0, mip_count);
+		sampled_slot = ctx.resource_table->AddSampledImage(*view);
 		for (u32 mip = 0; mip < mip_count; mip++)
 		{
 			mip_views.push_back(create_view(*ctx.device, vma_image.GetImage(), format, mip, 1));
+			if (info.storage)
+			{
+				storage_slots.push_back(ctx.resource_table->AddStorageImage(*mip_views.back()));
+			}
 		}
 
 		/* Like every image in this library it stays in General, so it can be used for anything without transitions */

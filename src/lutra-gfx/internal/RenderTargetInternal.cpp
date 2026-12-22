@@ -48,6 +48,8 @@ namespace lgx
 		};
 
 		view = VkCheck(ctx.device->createImageViewUnique(view_info));
+		sampled_slot = ctx.resource_table->AddSampledImage(*view);
+		storage_slot = ctx.resource_table->AddStorageImage(*view);
 
 		/* Initialize ImGui resources (so a render target can be previewed like any texture),
 		   but only if ImGuiWrapper::Initialize() has actually run - otherwise ImGui's Vulkan

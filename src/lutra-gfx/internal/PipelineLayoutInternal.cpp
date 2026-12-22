@@ -94,7 +94,7 @@ namespace lgx
 		return vk::SamplerAddressMode::eClampToEdge;
 	}
 
-	static vk::UniqueSampler create_sampler(vk::Device dev, SamplerType type)
+	vk::UniqueSampler CreateSampler(vk::Device dev, SamplerType type)
 	{
 		const vk::Filter filter = getFilter(type);
 		const vk::SamplerAddressMode address_mode = getAddressMode(type);
@@ -111,10 +111,8 @@ namespace lgx
 		return VkCheck(dev.createSamplerUnique(info));
 	}
 
-	PipelineLayoutResult CreatePipelineLayout(vk::Device dev, const std::vector<PipelineBinding>& bindings, u32 push_constant_size, vk::ShaderStageFlags push_constant_stages)
+	static void create_descriptor_set_layout(vk::Device dev, const std::vector<PipelineBinding>& bindings, PipelineLayoutResult& result)
 	{
-		PipelineLayoutResult result{};
-
 		std::vector<vk::DescriptorSetLayoutBinding> desc_layout_bindings{};
 
 		/* Reserve up front: bindings below take the address of a `samplers` element, which would
@@ -126,7 +124,7 @@ namespace lgx
 			const PipelineBinding& b = bindings[i];
 			if (b.type == PipelineBinding::Type::Sampler)
 			{
-				result.samplers.push_back(create_sampler(dev, b.sampler_type));
+				result.samplers.push_back(CreateSampler(dev, b.sampler_type));
 
 				desc_layout_bindings.push_back({
 					.binding = b.binding_index,
@@ -152,6 +150,17 @@ namespace lgx
 			.pBindings = desc_layout_bindings.data(),
 		};
 		result.desc_layout = VkCheck(dev.createDescriptorSetLayoutUnique(desc_layout_info));
+	}
+
+	PipelineLayoutResult CreatePipelineLayout(vk::Device dev, vk::DescriptorSetLayout resource_table_layout, const std::vector<PipelineBinding>& bindings, u32 push_constant_size, vk::ShaderStageFlags push_constant_stages)
+	{
+		PipelineLayoutResult result{};
+		vk::DescriptorSetLayout set_layout = resource_table_layout;
+		if (!bindings.empty())
+		{
+			create_descriptor_set_layout(dev, bindings, result);
+			set_layout = *result.desc_layout;
+		}
 
 		const vk::PushConstantRange push_constant_range{
 			.stageFlags = push_constant_stages,
@@ -161,7 +170,7 @@ namespace lgx
 
 		const vk::PipelineLayoutCreateInfo layout_info{
 			.setLayoutCount = 1,
-			.pSetLayouts = &result.desc_layout.get(),
+			.pSetLayouts = &set_layout,
 			.pushConstantRangeCount = push_constant_size > 0 ? 1u : 0u,
 			.pPushConstantRanges = &push_constant_range,
 		};

@@ -5,7 +5,7 @@
 
 namespace
 {
-	/* A device without any extensions, that only exists for the functions below */
+	/* A device without any extensions or features, that only exists for the functions below */
 	const VkPhysicalDevice unsuitable_device = reinterpret_cast<VkPhysicalDevice>(static_cast<uintptr_t>(1));
 
 	vk::detail::DispatchLoaderDynamic original_functions{};
@@ -42,6 +42,15 @@ namespace
 		return original_functions.vkEnumerateDeviceExtensionProperties(device, layer, count, extensions);
 	}
 
+	VKAPI_ATTR void VKAPI_CALL GetFeatures(VkPhysicalDevice device, VkPhysicalDeviceFeatures2* features)
+	{
+		if (device == unsuitable_device)
+		{
+			return;
+		}
+		original_functions.vkGetPhysicalDeviceFeatures2(device, features);
+	}
+
 	/* Puts an unsuitable device in front of the one that the context uses, for as long as this exists */
 	class UnsuitableDeviceScope
 	{
@@ -53,6 +62,7 @@ namespace
 			VULKAN_HPP_DEFAULT_DISPATCHER.vkEnumeratePhysicalDevices = EnumerateUnsuitableDeviceFirst;
 			VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceProperties = GetProperties;
 			VULKAN_HPP_DEFAULT_DISPATCHER.vkEnumerateDeviceExtensionProperties = EnumerateExtensions;
+			VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceFeatures2 = GetFeatures;
 		}
 
 		~UnsuitableDeviceScope()
@@ -72,6 +82,18 @@ TEST(DeviceSelection, FirstDeviceIsMissingAnExtension_PicksTheNextOne)
 
 	const auto [device, queue_family_index] = lgx::select_physical_device_and_queue_family(*ctx.instance, VK_NULL_HANDLE, { VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME });
 
+	EXPECT_EQ(device, ctx.physical_device);
+	EXPECT_EQ(queue_family_index, ctx.queue_family_index);
+}
+
+TEST(DeviceSelection, FirstDeviceIsMissingAFeature_PicksTheNextOne)
+{
+	lgx::GraphicsContextInternal ctx("Test context", lgx::GraphicsFeatures{});
+	const UnsuitableDeviceScope unsuitable_device_scope(ctx);
+
+	const auto [device, queue_family_index] = lgx::select_physical_device_and_queue_family(*ctx.instance, VK_NULL_HANDLE, {});
+
+	EXPECT_NE(lgx::FindMissingResourceTableSupport(unsuitable_device), nullptr);
 	EXPECT_EQ(device, ctx.physical_device);
 	EXPECT_EQ(queue_family_index, ctx.queue_family_index);
 }

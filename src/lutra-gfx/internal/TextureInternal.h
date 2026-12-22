@@ -23,6 +23,7 @@ namespace lgx
 		u32 width{};
 		u32 height{};
 		vk::UniqueImageView view{};
+		ResourceSlot sampled_slot{};
 
 #ifdef USE_IMGUI
 		vk::UniqueSampler imgui_sampler{};

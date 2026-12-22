@@ -11,8 +11,11 @@ namespace lgx
 
 	vk::UniqueShaderModule CreateShaderModule(vk::Device dev, const char* path);
 
+	vk::UniqueSampler CreateSampler(vk::Device dev, SamplerType type);
+
 	struct PipelineLayoutResult
 	{
+		/* Null for a pipeline that uses the resource table */
 		vk::UniqueDescriptorSetLayout desc_layout{};
 		vk::UniquePipelineLayout layout{};
 
@@ -21,5 +24,6 @@ namespace lgx
 		std::vector<vk::UniqueSampler> samplers{};
 	};
 
-	PipelineLayoutResult CreatePipelineLayout(vk::Device dev, const std::vector<PipelineBinding>& bindings, u32 push_constant_size, vk::ShaderStageFlags push_constant_stages);
+	/* A pipeline without bindings uses the resource table */
+	PipelineLayoutResult CreatePipelineLayout(vk::Device dev, vk::DescriptorSetLayout resource_table_layout, const std::vector<PipelineBinding>& bindings, u32 push_constant_size, vk::ShaderStageFlags push_constant_stages);
 }

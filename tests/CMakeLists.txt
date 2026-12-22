@@ -7,16 +7,23 @@ FetchContent_Declare(GTest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(GTest)
 
-add_executable(tests tests.cpp native_tests.cpp vma_wrapper_tests.cpp device_selection_tests.cpp)
+add_executable(tests tests.cpp bindless_tests.cpp native_tests.cpp vma_wrapper_tests.cpp device_selection_tests.cpp)
 target_compile_features(tests PRIVATE cxx_std_20)
 target_include_directories(tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src/lutra-gfx)
 target_link_libraries(tests lutra-gfx-native GPUOpen::VulkanMemoryAllocator GTest::gtest)
 target_compile_definitions(tests PRIVATE TESTS_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 
 include(GoogleTest)
-gtest_discover_tests(tests)
+
+# Only GPU-assisted validation notices a wrong index into the resource table. Both need a build with asserts and an
+# installed validation layer to do anything.
+gtest_discover_tests(tests PROPERTIES
+    ENVIRONMENT VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT
+    FAIL_REGULAR_EXPRESSION "VL ERROR")
 
 set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
-foreach(COMPUTE_SHADER AtomicCounter DoubleBuffer FloatAtomicAdd PushConstants Texture3DFill Texture3DFillSnorm Texture3DSample UniformCopy)
+foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessSample BindlessStorageImages DoubleBuffer FloatAtomicAdd PushConstants Texture3DFill Texture3DFillSnorm Texture3DSample UniformCopy)
     lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
 endforeach()
+lutra_gfx_compile_shader(${SHADER_DIR}/BindlessDraw.hlsl vs ${SHADER_DIR}/BindlessDraw.vs.spv)
+lutra_gfx_compile_shader(${SHADER_DIR}/BindlessDraw.hlsl ps ${SHADER_DIR}/BindlessDraw.ps.spv)

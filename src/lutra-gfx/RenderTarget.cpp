@@ -20,6 +20,14 @@ namespace lgx
 		return internal->height;
 	}
 
+	u32 RenderTarget::Index() const {
+		return internal->sampled_slot.Index();
+	}
+
+	u32 RenderTarget::StorageIndex() const {
+		return internal->storage_slot.Index();
+	}
+
 	TextureView RenderTarget::DefaultView() const {
 		return *internal->view;
 	}

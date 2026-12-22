@@ -27,6 +27,9 @@ namespace lgx
 
 		void BindPipeline(GraphicsPipeline& pipeline);
 		void BindPipeline(ComputePipeline& pipeline);
+
+		/* The Bind functions below are only for pipelines with bindings. Without them, give the shaders the indices of the
+		   resources, for example with PushConstants. */
 		void BindBuffer(Buffer& buffer, u32 binding);
 
 		/* Binds a part of a buffer, so one buffer can hold many things. The offset has to be a multiple of

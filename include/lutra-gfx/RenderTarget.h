@@ -18,6 +18,13 @@ namespace lgx
 
 		TextureView DefaultView() const;
 
+		/* The index in lgx::textures_2d of Bindless.hlsli, to sample it. Another texture can get the indices of a
+		   render target once it is destroyed. */
+		u32 Index() const;
+
+		/* The index among the storage images of Bindless.hlsli, for compute shaders to write to it */
+		u32 StorageIndex() const;
+
 #ifdef USE_IMGUI
 		void* GetImGuiID() const;
 #endif

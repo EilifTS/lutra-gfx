@@ -22,6 +22,7 @@ namespace lgx
 		internal = MakeInternal<BufferInternal>(*ctx.internal, size, usage_flags, VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
 	}
 
+	u32 Buffer::Index() const { return internal->storage_slot.Index(); }
 	u64 Buffer::Size() const { return internal->Size(); }
 	void* Buffer::Map(GraphicsContext& ctx) { return internal->Map(*ctx.internal->device); }
 	void Buffer::Unmap(GraphicsContext& ctx) { internal->Unmap(*ctx.internal->device); }

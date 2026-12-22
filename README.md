@@ -22,6 +22,35 @@ FetchContent_MakeAvailable(lutra-gfx)
 
 ```
 
+## Using resources in shaders
+Every storage buffer, texture and render target has an index, which shaders use to pick it. There is nothing to bind,
+just give the indices to the shaders, for example with push constants:
+
+```cpp
+const u32 indices[] = { sprite_buffer.Index(), texture.Index() };
+cmd_buf.BindPipeline(pipeline);
+cmd_buf.PushConstants(indices, sizeof(indices));
+cmd_buf.Draw(6, sprite_count);
+```
+
+```hlsl
+#include <lutra-gfx/Bindless.hlsli>
+
+LGX_STORAGE_BUFFERS StructuredBuffer<Sprite> sprite_buffers[];
+
+const Sprite sprite = sprite_buffers[constants.sprite_buffer][instance_id];
+const float4 color = lgx::textures_2d[constants.texture].Sample(lgx::samplers[lgx::linear_clamp], uv);
+```
+
+Compile the shaders with the `include` folder of the library as an include path. An index that varies within a draw or
+dispatch has to be wrapped in `NonUniformResourceIndex`.
+
+A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
+`VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
+
+Pipelines can also have bindings of their own, that are added to the pipeline info and set with the Bind functions of
+`CommandBuffer`. Uniform buffers can only be used that way.
+
 ## Using Vulkan directly
 The library hides Vulkan, but `lutra-gfx/Native.h` gives access to the handles behind its objects. Link to
 `lutra-gfx-native` instead of `lutra-gfx` to use it. The Vulkan functions come from volk, so do not link to the

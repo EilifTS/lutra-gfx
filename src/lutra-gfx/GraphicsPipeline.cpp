@@ -9,6 +9,6 @@ namespace lgx
 
 	GraphicsPipeline::GraphicsPipeline(GraphicsContext& ctx, const GraphicsPipelineInfo& info)
 	{
-		internal = MakeInternal<GraphicsPipelineInternal>(*ctx.internal->device, info);
+		internal = MakeInternal<GraphicsPipelineInternal>(*ctx.internal, info);
 	}
 }

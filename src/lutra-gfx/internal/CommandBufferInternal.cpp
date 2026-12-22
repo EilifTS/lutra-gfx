@@ -146,8 +146,13 @@ namespace lgx
 		bound_pipeline = &pipeline;
 		bound_compute_pipeline = nullptr;
 		descriptor_write_cache.Clear();
-		needs_descriptor_set_bind = true;
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline.GetPipeline());
+
+		needs_descriptor_set_bind = !pipeline.UsesResourceTable();
+		if (pipeline.UsesResourceTable())
+		{
+			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
+		}
 	}
 
 	void CommandBufferInternal::BindComputePipeline(ComputePipelineInternal& pipeline)
@@ -155,12 +160,24 @@ namespace lgx
 		bound_compute_pipeline = &pipeline;
 		bound_pipeline = nullptr;
 		descriptor_write_cache.Clear();
-		needs_descriptor_set_bind = true;
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eCompute, pipeline.GetPipeline());
+
+		needs_descriptor_set_bind = !pipeline.UsesResourceTable();
+		if (pipeline.UsesResourceTable())
+		{
+			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
+		}
+	}
+
+	bool CommandBufferInternal::uses_resource_table() const
+	{
+		return bound_compute_pipeline != nullptr ? bound_compute_pipeline->UsesResourceTable() : bound_pipeline != nullptr && bound_pipeline->UsesResourceTable();
 	}
 
 	void CommandBufferInternal::BindBuffer(BufferInternal& buffer, u32 binding, u64 offset, u64 size)
 	{
+		assert(!uses_resource_table());
+
 		const u64 range = size == whole_size ? buffer.Size() - offset : size;
 		assert(offset + range <= buffer.Size());
 
@@ -172,16 +189,19 @@ namespace lgx
 
 	void CommandBufferInternal::BindTexture(vk::ImageView view, u32 binding)
 	{
+		assert(!uses_resource_table());
 		descriptor_write_cache.AddImageWrite(binding, view);
 	}
 
 	void CommandBufferInternal::BindTextures(std::span<vk::ImageView> views, u32 binding)
 	{
+		assert(!uses_resource_table());
 		descriptor_write_cache.AddImageArrayWrite(binding, views);
 	}
 
 	void CommandBufferInternal::BindStorageImage(vk::ImageView view, u32 binding)
 	{
+		assert(!uses_resource_table());
 		descriptor_write_cache.AddStorageImageWrite(binding, view);
 	}
 
