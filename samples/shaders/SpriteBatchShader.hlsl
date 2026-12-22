@@ -1,3 +1,5 @@
+#include <lutra-gfx/Bindless.hlsli>
+
 struct SpriteInfo
 {
     float2 position;
@@ -8,20 +10,17 @@ struct SpriteInfo
     uint texture_id;
     uint padding;
 };
-[[vk::binding(0, 0)]]
-StructuredBuffer<SpriteInfo> sprite_data;
 
-[[vk::binding(1, 0)]]
-SamplerState linear_clamp;
+LGX_STORAGE_BUFFERS StructuredBuffer<SpriteInfo> sprite_buffers[];
 
-[[vk::binding(2, 0)]]
-Texture2D texture[16];
-
-[[vk::binding(3, 0)]]
-cbuffer ScreenSizeBuffer
+struct Constants
 {
     float2 screen_size;
+    uint sprite_buffer;
 };
+
+[[vk::push_constant]]
+Constants constants;
 
 struct VSInput
 {
@@ -46,9 +45,9 @@ VSVarying VS(VSInput input)
 {
     VSVarying output;
     
-    const SpriteInfo sprite_info = sprite_data[input.instance_id];
-    const float2 sprite_position = 2.0f * (sprite_info.position - 0.5 * screen_size) / screen_size;
-    const float2 sprite_size = sprite_info.size / screen_size;
+    const SpriteInfo sprite_info = sprite_buffers[constants.sprite_buffer][input.instance_id];
+    const float2 sprite_position = 2.0f * (sprite_info.position - 0.5 * constants.screen_size) / constants.screen_size;
+    const float2 sprite_size = sprite_info.size / constants.screen_size;
     const uint4 sprite_color_int = (sprite_info.color.xxxx >> uint4(0, 8, 16, 24)) & uint(0xFF).xxxx;
     const float4 sprite_color = float4(sprite_color_int) / 255.0;
     
@@ -93,7 +92,7 @@ PSOutput PS(VSVarying input)
     output.color = input.color;
     if (input.texture_id != 0xFFFFFFFF)
     {
-        output.color *= texture[input.texture_id].Sample(linear_clamp, input.uv);
+        output.color *= lgx::textures_2d[NonUniformResourceIndex(input.texture_id)].Sample(lgx::samplers[lgx::linear_clamp], input.uv);
     }
 
     return output;

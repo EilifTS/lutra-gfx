@@ -6,9 +6,7 @@
 #include <lutra-gfx/Buffer.h>
 #include <lutra-gfx/DepthStencilBuffer.h>
 
-#include <array>
-#include <assert.h>
-#include <unordered_map>
+#include <vector>
 
 namespace lgx
 {
@@ -42,13 +40,6 @@ namespace lgx
 		void Begin()
 		{
 			sprite_list.clear();
-			texture_index_lookup.clear();
-			texture_count = 0;
-
-			for (u32 i = 0; i < max_texture_count; i++)
-			{
-				texture_view_array[i] = placeholder_texture.DefaultView();
-			}
 		}
 		void End(FrameManager& frame_manager);
 		void Draw(const Sprite& sprite)
@@ -66,17 +57,9 @@ namespace lgx
 				.color = sprite.color,
 			};
 
-			/* Do texture lookup */
 			if (sprite.texture != nullptr)
 			{
-				if (texture_index_lookup.count(sprite.texture) == 0)
-				{
-					texture_index_lookup[sprite.texture] = texture_count;
-					texture_view_array[texture_count] = sprite.texture->DefaultView();
-					texture_count++;
-					assert(texture_count <= max_texture_count); /* If we go over this limit then I have to extend this */
-				}
-				new_sprite.texture_id = texture_index_lookup[sprite.texture];
+				new_sprite.texture_id = sprite.texture->Index();
 			}
 			sprite_list.push_back(new_sprite);
 		}
@@ -104,14 +87,14 @@ namespace lgx
 			u32 padding{};
 		};
 
+		struct ShaderConstants
+		{
+			float screen_width{};
+			float screen_height{};
+			u32 sprite_buffer{};
+		};
+
 		std::vector<SpriteInternal> sprite_list{};
 		Buffer sprite_buffer{};
-		Buffer screen_size_buffer{};
-
-		static constexpr u32 max_texture_count = 16;
-		std::unordered_map<Texture*, u32> texture_index_lookup{};
-		std::array<TextureView, max_texture_count> texture_view_array{};
-		u32 texture_count{};
-		Texture placeholder_texture{};
 	};
 }
