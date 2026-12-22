@@ -24,7 +24,7 @@ jobs:
     steps:
     - name: Install Linux Dependencies
       if: runner.os == 'Linux'
-      run: sudo apt-get update && sudo apt-get install libwayland-dev libxkbcommon-dev xorg-dev
+      run: sudo apt-get update && sudo apt-get install libwayland-dev libxkbcommon-dev xorg-dev libvulkan1 mesa-vulkan-drivers
 
     - name: Checkout
       uses: actions/checkout@v4
@@ -34,3 +34,7 @@ jobs:
 
     - name: Build
       run: cmake --build build --config Release
+
+    - name: Test
+      if: runner.os == 'Linux'
+      run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
