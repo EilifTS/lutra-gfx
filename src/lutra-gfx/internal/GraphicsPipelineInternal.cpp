@@ -97,9 +97,7 @@ namespace lgx
 			.pDynamicState = &dynamic_info,
 			.layout = *layout,
 		};
-		auto [res, ppl] = dev.createGraphicsPipelineUnique(VK_NULL_HANDLE, pipeline_info);
-		assert(res == vk::Result::eSuccess);
-		pipeline = std::move(ppl);
+		pipeline = VkCheck(dev.createGraphicsPipelineUnique(VK_NULL_HANDLE, pipeline_info));
 	}
 
 }

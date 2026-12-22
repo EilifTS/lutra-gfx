@@ -5,6 +5,8 @@
 #define VULKAN_HPP_DISPATCH_LOADER_DYNAMIC 1
 #define VULKAN_HPP_TYPESAFE_CONVERSION 1
 #define VULKAN_HPP_NO_EXCEPTIONS
+/* Its own assert would stop debug builds before VkCheck can report what failed */
+#define VULKAN_HPP_ASSERT_ON_RESULT(is_success)
 #include <vulkan/vulkan.hpp>
 
 #include <volk.h>
@@ -13,25 +15,37 @@
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 0
 #include <vk_mem_alloc.h>
 
+#include "FatalError.h"
+#include <source_location>
+#include <string>
 #include <utility>
 
 namespace lgx
 {
-	/* Unwraps a vulkan.hpp enhanced-mode result, asserting on failure instead of throwing
-	   (VULKAN_HPP_NO_EXCEPTIONS makes every such call return its result instead of throwing).
+	/* Stops the program with the result and the place of the call if it is not a success, in release builds too.
 	   Only for calls where a non-success result is a programmer-error/fatal condition - calls
 	   with an expected alternate outcome (e.g. eErrorOutOfDateKHR) should check vk::Result
 	   themselves instead of going through this. */
-	template <typename T>
-	T VkCheck(vk::ResultValue<T> result_value)
+	inline void VkCheck(vk::Result result, const std::source_location& call = std::source_location::current())
 	{
-		assert(result_value.result == vk::Result::eSuccess);
-		return std::move(result_value.value);
+		if (result != vk::Result::eSuccess)
+		{
+			FatalError("A Vulkan call failed with " + vk::to_string(result) + " at " + call.file_name() + ":" + std::to_string(call.line()) + " in " + call.function_name());
+		}
 	}
 
-	inline void VkCheck(vk::Result result)
+	inline void VkCheck(VkResult result, const std::source_location& call = std::source_location::current())
 	{
-		assert(result == vk::Result::eSuccess);
+		VkCheck(static_cast<vk::Result>(result), call);
+	}
+
+	/* Unwraps a vulkan.hpp enhanced-mode result (VULKAN_HPP_NO_EXCEPTIONS makes every such call
+	   return its result instead of throwing). */
+	template <typename T>
+	T VkCheck(vk::ResultValue<T> result_value, const std::source_location& call = std::source_location::current())
+	{
+		VkCheck(result_value.result, call);
+		return std::move(result_value.value);
 	}
 
 	/* Helpers */
@@ -124,8 +138,7 @@ namespace lgx
 		VMABuffer out_buffer{};
 		out_buffer.allocator = allocator;
 		const VkBufferCreateInfo vk_buf = *pBufferCreateInfo;
-		VkResult result = vmaCreateBuffer(allocator, &vk_buf, pAllocationCreateInfo, &out_buffer.buffer, &out_buffer.allocation, pAllocationInfo);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaCreateBuffer(allocator, &vk_buf, pAllocationCreateInfo, &out_buffer.buffer, &out_buffer.allocation, pAllocationInfo));
 		return out_buffer;
 	}
 
@@ -186,8 +199,7 @@ namespace lgx
 		VMAImage out_image{};
 		out_image.allocator = allocator;
 		const VkImageCreateInfo vk_image = *pImageCreateInfo;
-		VkResult result = vmaCreateImage(allocator, &vk_image, pAllocationCreateInfo, &out_image.image, &out_image.allocation, pAllocationInfo);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaCreateImage(allocator, &vk_image, pAllocationCreateInfo, &out_image.image, &out_image.allocation, pAllocationInfo));
 		return out_image;
 	}
 }

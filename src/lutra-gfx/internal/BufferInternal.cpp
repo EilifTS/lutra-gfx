@@ -26,8 +26,7 @@ namespace lgx
 	void* BufferInternal::Map(vk::Device device)
 	{
 		void* mapped_ptr = nullptr;
-		VkResult result = vmaMapMemory(buffer.GetAllocator(), buffer.GetAllocation(), &mapped_ptr);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaMapMemory(buffer.GetAllocator(), buffer.GetAllocation(), &mapped_ptr));
 		return mapped_ptr;
 	}
 

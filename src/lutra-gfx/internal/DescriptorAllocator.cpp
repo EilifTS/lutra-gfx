@@ -1,8 +1,5 @@
 #include "DescriptorAllocator.h"
 
-#include <cstdlib>
-#include <iostream>
-
 namespace lgx
 {
 	static constexpr u32 max_sets = 100;
@@ -55,8 +52,7 @@ namespace lgx
 			   pool would otherwise keep adding pools forever */
 			if ((result != vk::Result::eErrorOutOfPoolMemory && result != vk::Result::eErrorFragmentedPool) || is_empty_pool)
 			{
-				std::cerr << "Failed to allocate a descriptor set (" << vk::to_string(result) << ")" << std::endl;
-				std::abort();
+				FatalError("Failed to allocate a descriptor set (" + vk::to_string(result) + ")");
 			}
 
 			/* This pool is full, continue in the next one and create it if there is none */

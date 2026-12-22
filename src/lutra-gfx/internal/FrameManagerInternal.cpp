@@ -207,14 +207,16 @@ namespace lgx
 			needs_recreate = true;
 			return false;
 		}
-		assert(acquire_result == vk::Result::eSuccess || acquire_result == vk::Result::eSuboptimalKHR);
+		if (acquire_result != vk::Result::eSuboptimalKHR)
+		{
+			VkCheck(acquire_result);
+		}
 
 		/* Wait for the last frame using this image index to finish (Most likely finished already) */
 		PerFrameResources& new_frame_res = per_frame_res[new_image_index];
 		if (new_frame_res.has_fence_signal)
 		{
-			const vk::Result wait_result = ctx.device->waitForFences(*new_frame_res.frame_complete_fence, true, UINT64_MAX);
-			assert(wait_result == vk::Result::eSuccess);
+			VkCheck(ctx.device->waitForFences(*new_frame_res.frame_complete_fence, true, UINT64_MAX));
 			new_frame_res.has_fence_signal = false;
 
 			VkCheck(ctx.device->resetFences(*new_frame_res.frame_complete_fence));
@@ -292,8 +294,8 @@ namespace lgx
 		};
 
 		/* Deliberately calling the pointer-taking overload here: the reference-taking one
-		   throws on eErrorOutOfDateKHR (not in its accepted-result list), but that's an
-		   expected, recoverable result after a resize - not an error we want to throw on. */
+		   does not accept eErrorOutOfDateKHR, but that's an expected, recoverable result after
+		   a resize. */
 		const vk::Result present_result = ctx.queue.presentKHR(&present_info);
 		if (present_result == vk::Result::eErrorOutOfDateKHR || present_result == vk::Result::eSuboptimalKHR)
 		{
@@ -303,7 +305,7 @@ namespace lgx
 		}
 		else
 		{
-			assert(present_result == vk::Result::eSuccess);
+			VkCheck(present_result);
 		}
 	}
 }

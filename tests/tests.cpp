@@ -256,6 +256,14 @@ TEST(Graphics, ComputeManyDispatches)
 	}
 }
 
+TEST(GraphicsDeathTest, BufferTooLargeForTheGpu_ReportsTheFailedCall)
+{
+	lgx::GraphicsContext ctx("Test context");
+	const uint64_t petabyte = uint64_t(1) << 50;
+
+	EXPECT_DEATH(lgx::Buffer(ctx, petabyte, lgx::BufferType::StorageBuffer), "A Vulkan call failed with Error.* at .*VMACreateBuffer");
+}
+
 TEST(Image, SaveThenLoad_GivesTheSameImage)
 {
 	lgx::Image image(5, 3);
@@ -734,5 +742,7 @@ TEST(Buffer, PushConstants_ChangeBetweenDispatches)
 int main(int argc, char** argv)
 {
 	testing::InitGoogleTest(&argc, argv);
+	/* Vulkan drivers have threads, which the default style of forking the test does not support */
+	GTEST_FLAG_SET(death_test_style, "threadsafe");
 	return RUN_ALL_TESTS();
 }

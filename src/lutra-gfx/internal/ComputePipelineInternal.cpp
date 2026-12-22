@@ -24,8 +24,6 @@ namespace lgx
 			.layout = *layout,
 		};
 
-		auto [res, ppl] = dev.createComputePipelineUnique(VK_NULL_HANDLE, pipeline_info);
-		assert(res == vk::Result::eSuccess);
-		pipeline = std::move(ppl);
+		pipeline = VkCheck(dev.createComputePipelineUnique(VK_NULL_HANDLE, pipeline_info));
 	}
 }

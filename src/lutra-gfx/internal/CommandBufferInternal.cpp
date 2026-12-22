@@ -196,8 +196,7 @@ namespace lgx
 		std::memcpy(allocation.ptr, src_ptr, size);
 
 		/* Flush */
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size));
 
 		/* Barrier */
 		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
@@ -263,8 +262,7 @@ namespace lgx
 		std::memcpy(allocation.ptr, src_ptr, buffer_size);
 
 		/* Flush */
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size));
 
 		/* Barrier */
 		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
@@ -299,8 +297,7 @@ namespace lgx
 
 		std::memcpy(allocation.ptr, src_ptr, buffer_size);
 
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size));
 
 		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
 
@@ -422,8 +419,7 @@ namespace lgx
 		};
 		VkCheck(ctx.queue.submit(submit_info, *fence));
 
-		const vk::Result result = ctx.device->waitForFences(fence.get(), true, UINT64_MAX);
-		assert(result == vk::Result::eSuccess);
+		VkCheck(ctx.device->waitForFences(fence.get(), true, UINT64_MAX));
 	}
 
 	void DownloadInternal(GraphicsContextInternal& ctx, BufferInternal& src_buffer, void* dst_ptr, u64 size, u64 src_offset)
@@ -449,8 +445,7 @@ namespace lgx
 
 		/* CPU read: invalidate first in case the staging memory ended up non-coherent */
 		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
 	}
@@ -503,8 +498,7 @@ namespace lgx
 		SubmitAndWaitInternal(ctx, cmd_buf);
 
 		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
 	}
@@ -566,8 +560,7 @@ namespace lgx
 		SubmitAndWaitInternal(ctx, cmd_buf);
 
 		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
 	}

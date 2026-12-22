@@ -3,7 +3,6 @@
 #include "GraphicsContextInternal.h"
 #include "CommonHelpers.h"
 #include <GLFW/glfw3.h>
-#include <cstdlib>
 #include <iostream>
 
 /* Vulkan HPP boiler plate for setting up a dispatcher */
@@ -95,9 +94,8 @@ namespace lgx
 			{
 				/* GLFW found no Vulkan loader (e.g. no Vulkan SDK/MoltenVK installed on macOS). Without
 				   its surface extensions no window surface can be created, so fail here with a clear
-				   message. Not an assert, since those are compiled out in release builds. */
-				std::cerr << "GLFW could not provide the required Vulkan instance extensions (is a Vulkan loader installed?)" << std::endl;
-				std::abort();
+				   message. */
+				FatalError("GLFW could not provide the required Vulkan instance extensions (is a Vulkan loader installed?)");
 			}
 
 			for (u32 i = 0; i < glwf_instance_extension_count; i++)
@@ -140,8 +138,7 @@ namespace lgx
 	{
 		GLFWwindow* glfw_window = static_cast<GLFWwindow*>(window.GetHandle());
 		VkSurfaceKHR temp_surface = VK_NULL_HANDLE;
-		VkResult result = glfwCreateWindowSurface(instance, glfw_window, nullptr, &temp_surface);
-		assert(result == VK_SUCCESS);
+		VkCheck(glfwCreateWindowSurface(instance, glfw_window, nullptr, &temp_surface));
 		return vk::UniqueSurfaceKHR(temp_surface, instance);
 	}
 
@@ -160,8 +157,7 @@ namespace lgx
 				}
 			}
 		}
-		std::cerr << "No supported surface format (RGBA8/BGRA8 UNORM) found" << std::endl;
-		std::abort();
+		FatalError("No supported surface format (RGBA8/BGRA8 UNORM) found");
 	}
 
 	static bool physicalDeviceCompatible(vk::PhysicalDevice pd)
@@ -368,8 +364,7 @@ namespace lgx
 		   so both always talk to the same loader. */
 		if (volkInitialize() != VK_SUCCESS)
 		{
-			std::cerr << "Failed to load the Vulkan loader" << std::endl;
-			std::abort();
+			FatalError("Failed to load the Vulkan loader");
 		}
 
 		/* First initialize step of the dispatcher */
@@ -428,8 +423,7 @@ namespace lgx
 		vmaImportVulkanFunctionsFromVolk(&vma_info, &vma_vk_functions);
 		vma_info.pVulkanFunctions = &vma_vk_functions;
 		
-		VkResult result = vmaCreateAllocator(&vma_info, &vma_allocator);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaCreateAllocator(&vma_info, &vma_allocator));
 
 		/* Create the command pool */
 		const vk::CommandPoolCreateInfo pool_info{
