@@ -13,6 +13,8 @@
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 0
 #include <vk_mem_alloc.h>
 
+#include <utility>
+
 namespace lgx
 {
 	/* Unwraps a vulkan.hpp enhanced-mode result, asserting on failure instead of throwing
@@ -90,12 +92,10 @@ namespace lgx
 		VMABuffer& operator=(const VMABuffer&) = delete;
 		VMABuffer& operator=(VMABuffer&& rhs) noexcept
 		{
-			allocator = rhs.allocator;
-			allocation = rhs.allocation;
-			buffer = rhs.buffer;
-			rhs.allocator = VK_NULL_HANDLE;
-			rhs.allocation = VK_NULL_HANDLE;
-			rhs.buffer = VK_NULL_HANDLE;
+			VMABuffer moved(std::move(rhs));
+			std::swap(allocator, moved.allocator);
+			std::swap(allocation, moved.allocation);
+			std::swap(buffer, moved.buffer);
 			return *this;
 		}
 
@@ -154,12 +154,10 @@ namespace lgx
 		VMAImage& operator=(const VMAImage&) = delete;
 		VMAImage& operator=(VMAImage&& rhs) noexcept
 		{
-			allocator = rhs.allocator;
-			allocation = rhs.allocation;
-			image = rhs.image;
-			rhs.allocator = VK_NULL_HANDLE;
-			rhs.allocation = VK_NULL_HANDLE;
-			rhs.image = VK_NULL_HANDLE;
+			VMAImage moved(std::move(rhs));
+			std::swap(allocator, moved.allocator);
+			std::swap(allocation, moved.allocation);
+			std::swap(image, moved.image);
 			return *this;
 		}
 
