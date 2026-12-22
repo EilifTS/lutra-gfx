@@ -1,15 +1,21 @@
-[[vk::binding(0, 0)]]
-Texture3D<float> tex;
-[[vk::binding(1, 0)]]
-SamplerState samp;
-[[vk::binding(2, 0)]]
-StructuredBuffer<float4> queries;
-[[vk::binding(3, 0)]]
-RWStructuredBuffer<float> results;
+#include <lutra-gfx/Bindless.hlsli>
+
+struct Constants
+{
+    uint texture_index;
+    uint queries;
+    uint results;
+};
+
+[[vk::push_constant]]
+Constants constants;
+
+LGX_STORAGE_BUFFERS StructuredBuffer<float4> query_buffers[];
+LGX_STORAGE_BUFFERS RWStructuredBuffer<float> result_buffers[];
 
 [numthreads(1, 1, 1)]
 void CS(uint3 id : SV_DispatchThreadID)
 {
-    const float4 query = queries[id.x];
-    results[id.x] = tex.SampleLevel(samp, query.xyz, query.w);
+    const float4 query = query_buffers[constants.queries][id.x];
+    result_buffers[constants.results][id.x] = lgx::textures_3d[constants.texture_index].SampleLevel(lgx::samplers[lgx::linear_clamp], query.xyz, query.w).r;
 }

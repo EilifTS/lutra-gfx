@@ -12,10 +12,7 @@ namespace lgx
 		vs_module = CreateShaderModule(dev, info.vs_name);
 		ps_module = CreateShaderModule(dev, info.ps_name);
 
-		PipelineLayoutResult layout_result = CreatePipelineLayout(dev, ctx.resource_table->GetLayout(), info.bindings, info.push_constant_size, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment);
-		desc_layout = std::move(layout_result.desc_layout);
-		layout = std::move(layout_result.layout);
-		samplers = std::move(layout_result.samplers);
+		layout = CreatePipelineLayout(dev, ctx.resource_table->GetLayout(), info.push_constant_size, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment);
 
 		const vk::Format color_attachment_format = convert_color_format(info.color_format);
 		const vk::PipelineRenderingCreateInfo rendering_info{

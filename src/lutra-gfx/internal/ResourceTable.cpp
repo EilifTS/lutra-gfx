@@ -1,5 +1,4 @@
 #include "ResourceTable.h"
-#include "PipelineLayoutInternal.h"
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -16,12 +15,12 @@ namespace lgx
 	static constexpr std::array<const char*, 3> array_names = { "sampled images", "storage images", "storage buffers" };
 
 	/* In the order of the constants in Bindless.hlsli */
-	static constexpr std::array<SamplerType, 4> sampler_types = {
-		SamplerType::LinearClamp,
-		SamplerType::LinearWrap,
-		SamplerType::PointClamp,
-		SamplerType::PointWrap,
-	};
+	static constexpr std::array<std::pair<vk::Filter, vk::SamplerAddressMode>, 4> sampler_types = { {
+		{ vk::Filter::eLinear, vk::SamplerAddressMode::eClampToEdge },
+		{ vk::Filter::eLinear, vk::SamplerAddressMode::eRepeat },
+		{ vk::Filter::eNearest, vk::SamplerAddressMode::eClampToEdge },
+		{ vk::Filter::eNearest, vk::SamplerAddressMode::eRepeat },
+	} };
 
 	template <typename Features>
 	struct RequiredFeature
@@ -69,13 +68,27 @@ namespace lgx
 		return *this;
 	}
 
+	static vk::UniqueSampler create_sampler(vk::Device dev, vk::Filter filter, vk::SamplerAddressMode address_mode)
+	{
+		const vk::SamplerCreateInfo info{
+			.magFilter = filter,
+			.minFilter = filter,
+			.addressModeU = address_mode,
+			.addressModeV = address_mode,
+			.addressModeW = address_mode,
+			.maxLod = vk::LodClampNone,
+		};
+		return VkCheck(dev.createSamplerUnique(info));
+	}
+
 	ResourceTable::ResourceTable(vk::Device dev, u64 max_storage_buffer_range)
 		: dev(dev), max_storage_buffer_range(max_storage_buffer_range)
 	{
 		std::array<vk::Sampler, sampler_types.size()> immutable_samplers{};
 		for (size_t i = 0; i < sampler_types.size(); i++)
 		{
-			samplers.push_back(CreateSampler(dev, sampler_types[i]));
+			const auto [filter, address_mode] = sampler_types[i];
+			samplers.push_back(create_sampler(dev, filter, address_mode));
 			immutable_samplers[i] = *samplers.back();
 		}
 

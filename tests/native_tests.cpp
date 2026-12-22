@@ -68,18 +68,16 @@ TEST(Native, PushConstantsSetWithVulkan_AreSeenByDispatch)
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/PushConstants.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
 	pipeline_info.cs_name = cs_path.c_str();
-	pipeline_info.push_constant_size = 2 * sizeof(uint32_t);
-	pipeline_info.AddStorageBuffer(0);
+	pipeline_info.push_constant_size = 3 * sizeof(uint32_t);
 	lgx::ComputePipeline pipeline(ctx, pipeline_info);
 
 	/* The shader writes value * 2 at index */
-	const uint32_t index_and_value[2] = { 2, 21 };
+	const uint32_t constants[3] = { 2, 21, results.Index() };
 	lgx::CommandBuffer cmd_buf(ctx);
 	cmd_buf.FillBuffer(results, 0);
 	cmd_buf.Barrier(results, lgx::ResourceUsage::TransferDst, lgx::ResourceUsage::ComputeWrite);
 	cmd_buf.BindPipeline(pipeline);
-	cmd_buf.BindBuffer(results, 0);
-	vkCmdPushConstants(lgx::GetVkCommandBuffer(cmd_buf), lgx::GetVkPipelineLayout(pipeline), VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(index_and_value), index_and_value);
+	vkCmdPushConstants(lgx::GetVkCommandBuffer(cmd_buf), lgx::GetVkPipelineLayout(pipeline), VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(constants), constants);
 	cmd_buf.Dispatch(1, 1, 1);
 	lgx::SubmitAndWait(ctx, cmd_buf);
 

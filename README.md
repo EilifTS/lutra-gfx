@@ -48,9 +48,6 @@ dispatch has to be wrapped in `NonUniformResourceIndex`.
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
 `VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
 
-Pipelines can also have bindings of their own, that are added to the pipeline info and set with the Bind functions of
-`CommandBuffer`. Uniform buffers can only be used that way.
-
 ## Using Vulkan directly
 The library hides Vulkan, but `lutra-gfx/Native.h` gives access to the handles behind its objects. Link to
 `lutra-gfx-native` instead of `lutra-gfx` to use it. The Vulkan functions come from volk, so do not link to the

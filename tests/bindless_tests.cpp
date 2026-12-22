@@ -177,22 +177,19 @@ TEST(Bindless, Dispatches_WithDifferentIndices_UseDifferentBuffers)
 	EXPECT_EQ(ReadBuffer(ctx, second_destination), second_values);
 }
 
-TEST(Bindless, PipelinesWithAndWithoutBindings_WorkInTheSameCommandBuffer)
+TEST(Bindless, DifferentPipelines_InTheSameCommandBuffer_UseTheirOwnIndices)
 {
 	GraphicsContext ctx("Test context");
 	Buffer values = CreateStorageBuffer(ctx, { 1, 2, 3, 4 });
 	Buffer copied_values = CreateStorageBuffer(ctx, { 0, 0, 0, 0 });
 	ComputePipeline copy_pipeline = CreateBindlessComputePipeline(ctx, "BindlessCopy", sizeof(CopyConstants));
-
-	const std::string double_path = std::string(TESTS_SHADER_DIR) + "/DoubleBuffer.cs.spv";
-	ComputePipelineInfo double_info{};
-	double_info.cs_name = double_path.c_str();
-	double_info.AddStorageBuffer(0);
-	ComputePipeline double_pipeline(ctx, double_info);
+	ComputePipeline double_pipeline = CreateBindlessComputePipeline(ctx, "DoubleBuffer", sizeof(u32));
+	const u32 values_index = values.Index();
+	const u32 copied_values_index = copied_values.Index();
 
 	CommandBuffer cmd_buf(ctx);
 	cmd_buf.BindPipeline(double_pipeline);
-	cmd_buf.BindBuffer(values, 0);
+	cmd_buf.PushConstants(&values_index, sizeof(values_index));
 	cmd_buf.Dispatch(4, 1, 1);
 	cmd_buf.Barrier(values, ResourceUsage::ComputeReadWrite, ResourceUsage::ShaderRead);
 
@@ -203,7 +200,7 @@ TEST(Bindless, PipelinesWithAndWithoutBindings_WorkInTheSameCommandBuffer)
 	cmd_buf.Barrier(copied_values, ResourceUsage::ComputeWrite, ResourceUsage::ComputeReadWrite);
 
 	cmd_buf.BindPipeline(double_pipeline);
-	cmd_buf.BindBuffer(copied_values, 0);
+	cmd_buf.PushConstants(&copied_values_index, sizeof(copied_values_index));
 	cmd_buf.Dispatch(4, 1, 1);
 	cmd_buf.Barrier(copied_values, ResourceUsage::ComputeReadWrite, ResourceUsage::TransferSrc);
 	SubmitAndWait(ctx, cmd_buf);
