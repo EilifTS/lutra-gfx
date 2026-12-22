@@ -63,11 +63,13 @@ namespace lgx
 				.height = std::clamp(height, surface_caps.minImageExtent.height, surface_caps.maxImageExtent.height),
 			};
 
-		/* Select the swapchain image count, default to 3 for now */
-		constexpr u32 surface_count = 3;
-		assert(surface_count >= surface_caps.minImageCount);
-		/* A max image count of zero means that there is no limit */
-		assert(surface_caps.maxImageCount == 0 || surface_count <= surface_caps.maxImageCount);
+		/* Select the swapchain image count, a max image count of zero means that there is no limit */
+		constexpr u32 preferred_image_count = 3;
+		u32 min_image_count = std::max(preferred_image_count, surface_caps.minImageCount);
+		if (surface_caps.maxImageCount != 0)
+		{
+			min_image_count = std::min(min_image_count, surface_caps.maxImageCount);
+		}
 
 		/* Select pre-transform, hopefully identity is available in most drivers */
 		constexpr vk::SurfaceTransformFlagBitsKHR pre_transform = vk::SurfaceTransformFlagBitsKHR::eIdentity;
@@ -82,7 +84,7 @@ namespace lgx
 
 		const vk::SwapchainCreateInfoKHR swapchain_info{
 			.surface = *ctx.surface,
-			.minImageCount = surface_count,
+			.minImageCount = min_image_count,
 			.imageFormat = surface_format.format,
 			.imageColorSpace = surface_format.colorSpace,
 			.imageExtent = surface_extent,
@@ -102,16 +104,15 @@ namespace lgx
 		window_width = surface_extent.width;
 		window_height = surface_extent.height;
 
+		/* The driver is allowed to create more images than requested */
 		std::vector<vk::Image> swapchain_images = VkCheck(ctx.device->getSwapchainImagesKHR(*swapchain));
-		assert(swapchain_images.size() >= surface_count);
-
-		per_frame_res.resize(surface_count);
+		per_frame_res.resize(swapchain_images.size());
 
 		/* Transfer swapchain images */
 		{
 			CommandBufferInternal cmd_buf(ctx);
 
-			for (u32 i = 0; i < surface_count; i++)
+			for (size_t i = 0; i < swapchain_images.size(); i++)
 			{
 				per_frame_res[i].image = swapchain_images[i];
 				change_layout(*cmd_buf.cmd_buf, swapchain_images[i], vk::ImageLayout::eUndefined, vk::ImageLayout::ePresentSrcKHR, vk::ImageAspectFlagBits::eColor);
