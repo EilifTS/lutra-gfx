@@ -4,6 +4,8 @@
 #include "CommonHelpers.h"
 #include <GLFW/glfw3.h>
 #include <iostream>
+#include <optional>
+#include <string>
 
 /* Vulkan HPP boiler plate for setting up a dispatcher */
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE;
@@ -131,7 +133,12 @@ namespace lgx
 			.ppEnabledExtensionNames = instance_extensions.data(),
 		};
 
-		return VkCheck(vk::createInstanceUnique(instance_create_info));
+		vk::ResultValue<vk::UniqueInstance> instance = vk::createInstanceUnique(instance_create_info);
+		if (instance.result == vk::Result::eErrorIncompatibleDriver)
+		{
+			FatalError("Found no Vulkan driver, is one installed for the GPU?");
+		}
+		return VkCheck(std::move(instance));
 	}
 
 	vk::UniqueSurfaceKHR create_surface(vk::Instance instance, const Window& window)
@@ -160,23 +167,48 @@ namespace lgx
 		FatalError("No supported surface format (RGBA8/BGRA8 UNORM) found");
 	}
 
-	static bool physicalDeviceCompatible(vk::PhysicalDevice pd)
+	static std::vector<const char*> get_required_device_extensions(bool has_window)
 	{
+		std::vector<const char*> required_extensions{};
+		required_extensions.push_back(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
+
+		/* The swapchain extension depends on VK_KHR_surface, which the instance only has for a window */
+		if (has_window)
+		{
+			required_extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+		}
+
 #if ENABLE_PORTABILITY
-		const auto supported_device_extensions = VkCheck(pd.enumerateDeviceExtensionProperties());
-		const bool supports_portability = std::end(supported_device_extensions) != std::find_if(
-			std::begin(supported_device_extensions),
-			std::end(supported_device_extensions),
-			[](vk::ExtensionProperties props)
-			{
-				return strcmp(props.extensionName, VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME) == 0;
-			}
-		);
-		return supports_portability;
-#else
-		(void)pd;
-		return true;
+		required_extensions.push_back(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
 #endif
+
+		return required_extensions;
+	}
+
+	static bool is_extension_supported(const std::vector<vk::ExtensionProperties>& supported_extensions, const char* extension)
+	{
+		for (const vk::ExtensionProperties& supported_extension : supported_extensions)
+		{
+			if (strcmp(extension, supported_extension.extensionName) == 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/* Returns null if the device supports all of them */
+	static const char* find_unsupported_extension(vk::PhysicalDevice pd, const std::vector<const char*>& required_extensions)
+	{
+		const std::vector<vk::ExtensionProperties> supported_extensions = VkCheck(pd.enumerateDeviceExtensionProperties());
+		for (const char* required_extension : required_extensions)
+		{
+			if (!is_extension_supported(supported_extensions, required_extension))
+			{
+				return required_extension;
+			}
+		}
+		return nullptr;
 	}
 
 	static bool queueFamilyCompatible(vk::PhysicalDevice pd, vk::SurfaceKHR surface, const vk::QueueFamilyProperties props, u32 family_index)
@@ -194,46 +226,51 @@ namespace lgx
 		return true;
 	}
 
-	std::pair<vk::PhysicalDevice, u32> select_physical_device_and_queue_family(vk::Instance instance, vk::SurfaceKHR surface)
+	static std::optional<u32> find_queue_family(vk::PhysicalDevice pd, vk::SurfaceKHR surface)
 	{
-		std::vector<vk::PhysicalDevice> physical_devices = VkCheck(instance.enumeratePhysicalDevices());
-
-		vk::PhysicalDevice physical_device = VK_NULL_HANDLE;
-		u32 queue_family_index = 0;
-		for (vk::PhysicalDevice& pd : physical_devices)
+		const std::vector<vk::QueueFamilyProperties> queue_family_props = pd.getQueueFamilyProperties();
+		for (u32 i = 0; i < queue_family_props.size(); i++)
 		{
-			if (!physicalDeviceCompatible(pd))
+			if (queueFamilyCompatible(pd, surface, queue_family_props[i], i))
 			{
+				return i;
+			}
+		}
+		return std::nullopt;
+	}
+
+	std::pair<vk::PhysicalDevice, u32> select_physical_device_and_queue_family(vk::Instance instance, vk::SurfaceKHR surface, const std::vector<const char*>& required_extensions)
+	{
+		std::string rejected_devices{};
+		for (const vk::PhysicalDevice pd : VkCheck(instance.enumeratePhysicalDevices()))
+		{
+			const std::string device_name = pd.getProperties().deviceName.data();
+
+			const char* unsupported_extension = find_unsupported_extension(pd, required_extensions);
+			if (unsupported_extension != nullptr)
+			{
+				rejected_devices += "\n  " + device_name + ": does not support " + unsupported_extension;
 				continue;
 			}
 
-			std::vector<vk::QueueFamilyProperties> queue_family_props = pd.getQueueFamilyProperties();
-
-			bool found_queue_family = false;
-			for (u32 i = 0; i < queue_family_props.size(); i++)
+			const std::optional<u32> queue_family_index = find_queue_family(pd, surface);
+			if (!queue_family_index)
 			{
-				if (queueFamilyCompatible(pd, surface, queue_family_props[i], i))
-				{
-					queue_family_index = i;
-					physical_device = pd;
-					found_queue_family = true;
-					break;
-				}
+				rejected_devices += "\n  " + device_name + ": has no queue for graphics" + (surface ? " that can present to the window" : "");
+				continue;
 			}
 
-			/* Stop at the first compatible device, otherwise a later device in the
-			   enumeration would silently override this one. */
-			if (found_queue_family)
-			{
-				break;
-			}
+			return { pd, *queue_family_index };
 		}
-		assert(physical_device != VK_NULL_HANDLE);
 
-		return { physical_device, queue_family_index };
+		if (rejected_devices.empty())
+		{
+			FatalError("Found no GPU that supports Vulkan");
+		}
+		FatalError("Found no GPU that supports everything that is needed:" + rejected_devices);
 	}
 
-	vk::UniqueDevice create_device(vk::PhysicalDevice physical_device, u32 queue_family_index, bool has_window, const GraphicsFeatures& requested_features, GraphicsFeatures& enabled_features)
+	vk::UniqueDevice create_device(vk::PhysicalDevice physical_device, u32 queue_family_index, const std::vector<const char*>& required_extensions, const GraphicsFeatures& requested_features, GraphicsFeatures& enabled_features)
 	{
 		constexpr float queue_priority = 1.0f;
 		vk::DeviceQueueCreateInfo queue_create_info{
@@ -241,56 +278,13 @@ namespace lgx
 			.queueCount = 1,
 			.pQueuePriorities = &queue_priority,
 		};
-		auto supported_device_extensions = VkCheck(physical_device.enumerateDeviceExtensionProperties());
-
-		std::vector<const char*> required_device_extensions{};
-		required_device_extensions.push_back(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
-
-		/* The swapchain extension depends on VK_KHR_surface, which the instance only has for a window */
-		if (has_window)
-		{
-			required_device_extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-		}
-
-#if ENABLE_PORTABILITY
-		required_device_extensions.push_back(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
-#endif
-
-		for (const char* ex_name : required_device_extensions)
-		{
-			bool extension_supported = false;
-			for (const vk::ExtensionProperties& prop : supported_device_extensions)
-			{
-				if (strcmp(ex_name, prop.extensionName) == 0)
-				{
-					extension_supported = true;
-					break;
-				}
-			}
-			if (!extension_supported)
-			{
-				std::cout << ex_name << std::endl;
-			}
-			assert(extension_supported);
-		}
 
 		/* Optional features, which are only enabled if they are requested and the device supports them */
-		std::vector<const char*> device_extensions = required_device_extensions;
-		const auto is_extension_supported = [&](const char* ex_name)
-		{
-			for (const vk::ExtensionProperties& prop : supported_device_extensions)
-			{
-				if (strcmp(ex_name, prop.extensionName) == 0)
-				{
-					return true;
-				}
-			}
-			return false;
-		};
-
+		const std::vector<vk::ExtensionProperties> supported_extensions = VkCheck(physical_device.enumerateDeviceExtensionProperties());
+		std::vector<const char*> device_extensions = required_extensions;
 		enabled_features = {};
 		vk::PhysicalDeviceShaderAtomicFloatFeaturesEXT atomic_float_features{};
-		if (requested_features.shader_buffer_float_atomic_add && is_extension_supported(VK_EXT_SHADER_ATOMIC_FLOAT_EXTENSION_NAME))
+		if (requested_features.shader_buffer_float_atomic_add && is_extension_supported(supported_extensions, VK_EXT_SHADER_ATOMIC_FLOAT_EXTENSION_NAME))
 		{
 			/* Only ask the device about the feature struct when it knows about the extension */
 			vk::PhysicalDeviceShaderAtomicFloatFeaturesEXT supported_atomic_float_features{};
@@ -391,7 +385,8 @@ namespace lgx
 		}
 
 		/* Get physical device */
-		std::tie(physical_device, queue_family_index) = select_physical_device_and_queue_family(instance.get(), *surface /* Surface is null handle when there is no window */);
+		const std::vector<const char*> required_extensions = get_required_device_extensions(has_window);
+		std::tie(physical_device, queue_family_index) = select_physical_device_and_queue_family(instance.get(), *surface /* Surface is null handle when there is no window */, required_extensions);
 
 		limits = physical_device.getProperties().limits;
 
@@ -401,7 +396,7 @@ namespace lgx
 		}
 
 		/* Create the logical device */
-		device = create_device(physical_device, queue_family_index, has_window, requested_features, enabled_features);
+		device = create_device(physical_device, queue_family_index, required_extensions, requested_features, enabled_features);
 
 		/* Third initialize step of the dispatcher */
 		VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);

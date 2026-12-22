@@ -1,9 +1,15 @@
 #pragma once
 #include <lutra-gfx/Window.h>
 #include "VulkanHPP.h"
+#include <utility>
+#include <vector>
 
 namespace lgx
 {
+	/* Picks the first device that has all of the extensions and a queue family for graphics, which can also present to
+	   the surface unless that is null. Stops the program with the reason for each device if there is none. */
+	std::pair<vk::PhysicalDevice, u32> select_physical_device_and_queue_family(vk::Instance instance, vk::SurfaceKHR surface, const std::vector<const char*>& required_extensions);
+
 	class GraphicsContextInternal
 	{
 	public:
