@@ -32,3 +32,11 @@ Vulkan loader yourself.
 
 vkCmdFillBuffer(lgx::GetVkCommandBuffer(cmd_buf), lgx::GetVkBuffer(buffer), 0, VK_WHOLE_SIZE, 0);
 ```
+
+## Compiling the shaders
+The compiled shaders of the samples and tests are committed, so you only need DXC to change them. If it is not in the
+path or the Vulkan SDK, configure with `-DLUTRA_GFX_DXC=<path to dxc>`. Then compile all of them with:
+
+```
+cmake --build build --target compile-shaders
+```

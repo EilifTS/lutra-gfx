@@ -64,3 +64,7 @@ target_include_directories(sample1 PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(sample1 lutra-gfx)
 
 lutra_gfx_copy_sample_assets(sample1)
+
+set(SPRITE_BATCH_SHADER ${CMAKE_CURRENT_SOURCE_DIR}/shaders/SpriteBatchShader)
+lutra_gfx_compile_shader(${SPRITE_BATCH_SHADER}.hlsl vs ${SPRITE_BATCH_SHADER}.vert.spv)
+lutra_gfx_compile_shader(${SPRITE_BATCH_SHADER}.hlsl ps ${SPRITE_BATCH_SHADER}.frag.spv)
