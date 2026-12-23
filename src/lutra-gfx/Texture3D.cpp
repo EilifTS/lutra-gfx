@@ -12,20 +12,20 @@ namespace lgx
 		internal = MakeInternal<Texture3DInternal>(*ctx.internal, info);
 	}
 
-	u32 Texture3D::Width() const { return internal->width; }
-	u32 Texture3D::Height() const { return internal->height; }
-	u32 Texture3D::Depth() const { return internal->depth; }
-	u32 Texture3D::MipCount() const { return internal->mip_count; }
-	TextureFormat Texture3D::Format() const { return internal->texture_format; }
+	u32 Texture3D::Width() const { return internal->image.extent.width; }
+	u32 Texture3D::Height() const { return internal->image.extent.height; }
+	u32 Texture3D::Depth() const { return internal->image.extent.depth; }
+	u32 Texture3D::MipCount() const { return internal->image.mip_count; }
+	TextureFormat Texture3D::Format() const { return internal->image.format; }
 
 	u32 Texture3D::Index() const
 	{
-		return internal->sampled_slot.Index();
+		return internal->image.sampled_slot.Index();
 	}
 
 	u32 Texture3D::StorageIndex(u32 mip) const
 	{
-		assert(mip < internal->storage_slots.size());
-		return internal->storage_slots[mip].Index();
+		assert(mip < internal->image.storage_slots.size());
+		return internal->image.storage_slots[mip].Index();
 	}
 }

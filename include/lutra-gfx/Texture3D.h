@@ -1,5 +1,4 @@
 #pragma once
-#include <algorithm>
 
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
@@ -8,24 +7,6 @@
 namespace lgx
 {
 	class Texture3DInternal;
-
-	/* The size of a mip level, which is half of the one before it down to one texel */
-	inline u32 CalculateMipSize(u32 size, u32 mip)
-	{
-		const u32 mip_size = size >> mip;
-		return mip_size > 0 ? mip_size : 1;
-	}
-
-	/* The number of mips it takes to get down to a single texel, for Texture3DInfo::mip_count */
-	inline u32 CalculateMipCount(u32 width, u32 height, u32 depth)
-	{
-		u32 mip_count = 1;
-		for (u32 largest_side = std::max(width, std::max(height, depth)); largest_side > 1; largest_side >>= 1)
-		{
-			mip_count++;
-		}
-		return mip_count;
-	}
 
 	struct Texture3DInfo
 	{
@@ -37,9 +18,8 @@ namespace lgx
 		/* How many mips the texture has, at least one. CalculateMipCount gives the whole chain. */
 		u32 mip_count{ 1 };
 
-		/* Lets compute shaders write to the texture, which get a mip from StorageIndex.
-		   The format has to support it on the GPU, which R8Snorm and R8Unorm only do on GPUs with
-		   extended storage image formats, nearly all of the desktop ones. */
+		/* Lets compute shaders write to the texture, which get a mip from StorageIndex. See TextureDescription for
+		   the formats that support it. */
 		bool storage{ false };
 	};
 
