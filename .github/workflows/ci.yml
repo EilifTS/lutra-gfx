@@ -16,7 +16,8 @@ jobs:
       matrix:
         platform:
         - { name: Windows VS2022, os: windows-2022  }
-        - { name: Linux GCC,      os: ubuntu-latest }
+        # GPU-assisted validation crashes in the validation layer of Ubuntu 26.04 (1.4.341)
+        - { name: Linux GCC,      os: ubuntu-24.04  }
         - { name: macOS,          os: macos-latest  }
         config:
         - { name: Static, flags: -DBUILD_SHARED_LIBS=FALSE }
