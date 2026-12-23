@@ -8,6 +8,7 @@
 #include "TextureSampling.h"
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -361,9 +362,9 @@ namespace
 		u32 first_index{};
 	};
 
-	/* Draws on a target with one pixel per column, and returns which of them were covered */
+	/* Calls record_draws for a target with one pixel per column, and returns which of them were covered */
 	template <typename Index>
-	std::array<bool, column_count> DrawColumns(GraphicsContext& ctx, const std::vector<Index>& indices, const IndexedDraw& draw)
+	std::array<bool, column_count> RenderColumns(GraphicsContext& ctx, const std::vector<Index>& indices, IndexFormat format, const std::function<void(CommandBuffer&)>& record_draws)
 	{
 		std::vector<std::array<float, 2>> vertices{};
 		for (u32 edge = 0; edge <= column_count; edge++)
@@ -392,8 +393,8 @@ namespace
 		});
 		cmd_buf.BindPipeline(pipeline);
 		cmd_buf.PushConstants(&vertex_buffer_index, sizeof(vertex_buffer_index));
-		cmd_buf.BindIndexBuffer(index_buffer, draw.format);
-		cmd_buf.DrawIndexed(draw.index_count, draw.instance_count, draw.first_index);
+		cmd_buf.BindIndexBuffer(index_buffer, format);
+		record_draws(cmd_buf);
 		cmd_buf.EndRendering();
 		cmd_buf.Barrier(render_target, ResourceUsage::ColorAttachment, ResourceUsage::TransferSrc);
 		SubmitAndWait(ctx, cmd_buf);
@@ -406,6 +407,31 @@ namespace
 			covered[column] = pixels[column][0] == 255;
 		}
 		return covered;
+	}
+
+	template <typename Index>
+	std::array<bool, column_count> DrawColumns(GraphicsContext& ctx, const std::vector<Index>& indices, const IndexedDraw& draw)
+	{
+		return RenderColumns(ctx, indices, draw.format, [&draw](CommandBuffer& cmd_buf)
+			{
+				cmd_buf.DrawIndexed(draw.index_count, draw.instance_count, draw.first_index);
+			});
+	}
+
+	/* Uploads the draws first, and then does draw_count of them */
+	std::array<bool, column_count> DrawColumnsIndirect(GraphicsContext& ctx, const std::vector<u32>& indices, const std::vector<DrawIndexedArguments>& draws, u32 draw_count, u64 offset = 0)
+	{
+		const u64 draws_size = draws.size() * sizeof(DrawIndexedArguments);
+		Buffer arguments(ctx, draws_size, BufferType::StorageBuffer);
+		CommandBuffer upload_cmd_buf(ctx);
+		upload_cmd_buf.ScheduleUpload(draws.data(), draws_size, arguments);
+		upload_cmd_buf.Barrier(arguments, ResourceUsage::TransferDst, ResourceUsage::IndirectRead);
+		SubmitAndWait(ctx, upload_cmd_buf);
+
+		return RenderColumns(ctx, indices, IndexFormat::U32, [&](CommandBuffer& cmd_buf)
+			{
+				cmd_buf.DrawIndexedIndirect(arguments, draw_count, offset);
+			});
 	}
 }
 
@@ -447,4 +473,66 @@ TEST(DrawIndexed, SeveralInstances_DrawTheSameIndicesWithTheirOwnId)
 	const auto covered = DrawColumns(ctx, indices, { .index_count = indices_per_column, .instance_count = 2 });
 
 	EXPECT_EQ(covered, (std::array<bool, column_count>{ false, true, true, false }));
+}
+
+TEST(DrawIndexedIndirect, WithSeveralDraws_DoesEachWithItsOwnArguments)
+{
+	GraphicsContext ctx("Test context");
+	const std::vector<u32> indices = CreateColumnIndices<u32>({ 0, 3 });
+
+	const auto covered = DrawColumnsIndirect(ctx, indices, {
+		{ .index_count = indices_per_column, .instance_count = 1 },
+		{ .index_count = indices_per_column, .instance_count = 1, .first_index = indices_per_column },
+	}, 2);
+
+	EXPECT_EQ(covered, (std::array<bool, column_count>{ true, false, false, true }));
+}
+
+TEST(DrawIndexedIndirect, WithoutInstances_DrawsNothing)
+{
+	GraphicsContext ctx("Test context");
+	const std::vector<u32> indices = CreateColumnIndices<u32>({ 0, 3 });
+
+	const auto covered = DrawColumnsIndirect(ctx, indices, {
+		{ .index_count = indices_per_column, .instance_count = 0 },
+		{ .index_count = indices_per_column, .instance_count = 1, .first_index = indices_per_column },
+	}, 2);
+
+	EXPECT_EQ(covered, (std::array<bool, column_count>{ false, false, false, true }));
+}
+
+TEST(DrawIndexedIndirect, WithAVertexOffset_AddsItToTheIndices)
+{
+	GraphicsContext ctx("Test context");
+	constexpr int32_t vertices_per_edge = 2;
+
+	const auto covered = DrawColumnsIndirect(ctx, CreateColumnIndices<u32>({ 0 }), {
+		{ .index_count = indices_per_column, .instance_count = 1, .vertex_offset = 2 * vertices_per_edge },
+	}, 1);
+
+	EXPECT_EQ(covered, (std::array<bool, column_count>{ false, false, true, false }));
+}
+
+TEST(DrawIndexedIndirect, WithAFirstInstance_StartsTheInstanceIdThere)
+{
+	GraphicsContext ctx("Test context");
+
+	const auto covered = DrawColumnsIndirect(ctx, CreateColumnIndices<u32>({ 0 }), {
+		{ .index_count = indices_per_column, .instance_count = 2, .first_instance = 2 },
+	}, 1);
+
+	EXPECT_EQ(covered, (std::array<bool, column_count>{ false, false, true, true }));
+}
+
+TEST(DrawIndexedIndirect, FromAnOffset_SkipsTheDrawsBeforeIt)
+{
+	GraphicsContext ctx("Test context");
+
+	const auto covered = DrawColumnsIndirect(ctx, CreateColumnIndices<u32>({ 0 }), {
+		{ .index_count = indices_per_column, .instance_count = 1 },
+		{ .index_count = indices_per_column, .instance_count = 1, .first_instance = 1 },
+		{ .index_count = indices_per_column, .instance_count = 1, .first_instance = 2 },
+	}, 1, sizeof(DrawIndexedArguments));
+
+	EXPECT_EQ(covered, (std::array<bool, column_count>{ false, true, false, false }));
 }

@@ -57,6 +57,16 @@ cmd_buf.DrawIndexed(index_count, instance_count);
 const Vertex vertex = vertex_buffers[constants.vertex_buffer][vertex_id];
 ```
 
+`DrawIndexedIndirect` does many draws in one call, with a `DrawIndexedArguments` for each in a storage buffer. A compute
+shader can write them, to leave out what is not visible for example:
+
+```cpp
+cmd_buf.Dispatch(group_count, 1, 1);
+cmd_buf.Barrier(arguments, ResourceUsage::ComputeReadWrite, ResourceUsage::IndirectRead);
+...
+cmd_buf.DrawIndexedIndirect(arguments, draw_count);
+```
+
 A `Texture` can also be made without an image, with the format and mips you need. This one gets its mips from the GPU:
 
 ```cpp
