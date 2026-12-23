@@ -37,8 +37,12 @@ namespace lgx
 
 		if (sprite_list.size() > 0)
 		{
-			/* Upload sprite data */
+			/* The GPU can still be drawing the previous frame, which uses the same buffers */
+			cmd_buf.Barrier(sprite_buffer, ResourceUsage::ShaderRead, ResourceUsage::TransferDst);
+			cmd_buf.Barrier(ds_buffer, ResourceUsage::DepthAttachment, ResourceUsage::DepthAttachment);
+
 			cmd_buf.ScheduleUpload(sprite_list.data(), sprite_list.size() * sizeof(SpriteInternal), sprite_buffer);
+			cmd_buf.Barrier(sprite_buffer, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
 
 			/* Keep the shader's screen-size conversion in sync with the actual frame size,
 			   otherwise sprites visually scale with the window instead of staying put. */
