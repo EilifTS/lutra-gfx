@@ -105,6 +105,14 @@ namespace lgx
 		void Barrier(Buffer& buffer, ResourceUsage prev_usage, ResourceUsage next_usage);
 
 		void Draw(u32 vertex_count, u32 instance_count);
+
+		/* The buffer that the next DrawIndexed calls take their indices from, also after binding another pipeline */
+		void BindIndexBuffer(Buffer& buffer, IndexFormat format);
+
+		/* Like Draw, except that the vertex shader gets the values in the index buffer, from first_index on, as its
+		   SV_VertexID. It reads the vertex itself from a storage buffer. */
+		void DrawIndexed(u32 index_count, u32 instance_count, u32 first_index = 0);
+
 		void Dispatch(u32 x, u32 y, u32 z);
 
 		void Reset();

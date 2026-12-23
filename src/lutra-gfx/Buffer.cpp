@@ -12,7 +12,7 @@ namespace lgx
 
 		if (type == BufferType::StorageBuffer)
 		{
-			usage_flags |= vk::BufferUsageFlagBits::eStorageBuffer;
+			usage_flags |= vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eIndexBuffer;
 		}
 
 		internal = MakeInternal<BufferInternal>(*ctx.internal, size, usage_flags, VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
