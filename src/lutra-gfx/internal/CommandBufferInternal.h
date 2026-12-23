@@ -45,6 +45,8 @@ namespace lgx
 		void Barrier(vk::Buffer buffer, ResourceUsage prev_usage, ResourceUsage next_usage);
 
 		void Draw(u32 vertex_count, u32 instance_count);
+		void BindIndexBuffer(BufferInternal& buffer, IndexFormat format);
+		void DrawIndexed(u32 index_count, u32 instance_count, u32 first_index);
 		void Dispatch(u32 x, u32 y, u32 z);
 
 		void Reset();
@@ -56,6 +58,7 @@ namespace lgx
 
 		GraphicsPipelineInternal* bound_pipeline{};
 		ComputePipelineInternal* bound_compute_pipeline{};
+		u64 bound_index_count{};
 	};
 
 	void SubmitAndWaitInternal(GraphicsContextInternal& ctx, CommandBufferInternal& cmd_buf);

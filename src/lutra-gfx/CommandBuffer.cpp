@@ -60,6 +60,8 @@ namespace lgx
 	}
 
 	void CommandBuffer::Draw(u32 vertex_count, u32 instance_count) { internal->Draw(vertex_count, instance_count); };
+	void CommandBuffer::BindIndexBuffer(Buffer& buffer, IndexFormat format) { internal->BindIndexBuffer(*buffer.internal, format); };
+	void CommandBuffer::DrawIndexed(u32 index_count, u32 instance_count, u32 first_index) { internal->DrawIndexed(index_count, instance_count, first_index); };
 	void CommandBuffer::Dispatch(u32 x, u32 y, u32 z) { internal->Dispatch(x, y, z); };
 
 	void CommandBuffer::Reset() { internal->Reset(); };

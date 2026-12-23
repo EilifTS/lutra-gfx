@@ -45,6 +45,18 @@ const float4 color = lgx::textures_2d[constants.texture].Sample(lgx::samplers[lg
 Compile the shaders with the `include` folder of the library as an include path. An index that varies within a draw or
 dispatch has to be wrapped in `NonUniformResourceIndex`.
 
+Vertices come from storage buffers too, so a pipeline has no vertex layout. The vertex shader picks its vertex with
+`SV_VertexID`, which is the value from the index buffer when you draw with one:
+
+```cpp
+cmd_buf.BindIndexBuffer(index_buffer, IndexFormat::U32);
+cmd_buf.DrawIndexed(index_count, instance_count);
+```
+
+```hlsl
+const Vertex vertex = vertex_buffers[constants.vertex_buffer][vertex_id];
+```
+
 A `Texture` can also be made without an image, with the format and mips you need. This one gets its mips from the GPU:
 
 ```cpp

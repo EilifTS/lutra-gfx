@@ -26,7 +26,7 @@ foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessDownsample BindlessSam
     lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
 endforeach()
 lutra_gfx_compile_shader(${SHADER_DIR}/PushConstants.hlsl cs ${SHADER_DIR}/PushConstants.cs.h)
-foreach(GRAPHICS_SHADER BindlessDraw ColoredTriangle FillTargets)
+foreach(GRAPHICS_SHADER BindlessDraw ColoredTriangle FillTargets IndexedColumns)
     lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl vs ${SHADER_DIR}/${GRAPHICS_SHADER}.vs.spv)
     lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl ps ${SHADER_DIR}/${GRAPHICS_SHADER}.ps.spv)
 endforeach()

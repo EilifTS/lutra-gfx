@@ -43,6 +43,8 @@ namespace lgx
 			return { vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite };
 		case ResourceUsage::DepthAttachment:
 			return { vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests, vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eDepthStencilAttachmentWrite };
+		case ResourceUsage::IndexRead:
+			return { vk::PipelineStageFlagBits::eVertexInput, vk::AccessFlagBits::eIndexRead };
 		case ResourceUsage::ShaderRead:
 			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderRead };
 		case ResourceUsage::ComputeWrite:
@@ -338,6 +340,21 @@ namespace lgx
 		cmd_buf->draw(vertex_count, instance_count, 0, 0);
 	}
 
+	void CommandBufferInternal::BindIndexBuffer(BufferInternal& buffer, IndexFormat format)
+	{
+		const bool is_16_bit = format == IndexFormat::U16;
+		bound_index_count = buffer.Size() / (is_16_bit ? sizeof(uint16_t) : sizeof(uint32_t));
+		cmd_buf->bindIndexBuffer(buffer.buffer.GetBuffer(), 0, is_16_bit ? vk::IndexType::eUint16 : vk::IndexType::eUint32);
+	}
+
+	void CommandBufferInternal::DrawIndexed(u32 index_count, u32 instance_count, u32 first_index)
+	{
+		assert(bound_pipeline != nullptr);
+		assert(u64(first_index) + index_count <= bound_index_count);
+
+		cmd_buf->drawIndexed(index_count, instance_count, first_index, 0, 0);
+	}
+
 	void CommandBufferInternal::Dispatch(u32 x, u32 y, u32 z)
 	{
 		assert(bound_compute_pipeline != nullptr);
@@ -348,6 +365,7 @@ namespace lgx
 	void CommandBufferInternal::Reset()
 	{
 		buffer_memory_allocator.Reset(*ctx);
+		bound_index_count = 0;
 		VkCheck(cmd_buf->reset(vk::CommandBufferResetFlagBits::eReleaseResources));
 
 		/* Begin command buffer */

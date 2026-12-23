@@ -26,6 +26,13 @@ namespace lgx
 		TriangleList,
 	};
 
+	/* The type of the indices in an index buffer */
+	enum class IndexFormat
+	{
+		U16,
+		U32,
+	};
+
 	/* How a pipeline combines the colors of its pixel shader with what the target already has */
 	enum class BlendMode
 	{
@@ -119,6 +126,7 @@ namespace lgx
 	{
 		ColorAttachment,
 		DepthAttachment,
+		IndexRead,
 		ShaderRead,
 		ComputeWrite,
 		ComputeReadWrite,
