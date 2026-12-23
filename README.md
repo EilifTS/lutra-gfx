@@ -16,11 +16,11 @@ FetchContent_Declare(lutra-gfx
     EXCLUDE_FROM_ALL
     SYSTEM)
 set(LUTRA_GFX_ENABLE_IMGUI ON CACHE BOOL "" FORCE)
-set(LUTRA_GFX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(LUTRA_GFX_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(lutra-gfx)
 
 ```
+
+The tests and samples are only built by default when LutraGFX is the main project.
 
 ## Using resources in shaders
 Every storage buffer, texture and render target has an index, which shaders use to pick it. There is nothing to bind,
