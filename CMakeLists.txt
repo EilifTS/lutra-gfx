@@ -2,8 +2,8 @@
 project(lutra-gfx LANGUAGES CXX)
 
 option(LUTRA_GFX_ENABLE_IMGUI "Enable ImGui" ON)
-option(LUTRA_GFX_BUILD_SAMPLES "Build samples" ON)
-option(LUTRA_GFX_BUILD_TESTS "Build tests" ON)
+option(LUTRA_GFX_BUILD_SAMPLES "Build samples" ${PROJECT_IS_TOP_LEVEL})
+option(LUTRA_GFX_BUILD_TESTS "Build tests" ${PROJECT_IS_TOP_LEVEL})
 
 # Define library files
 file(GLOB LUTRA_GFX_INCLUDES CONFIGURE_DEPENDS
