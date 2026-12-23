@@ -106,12 +106,17 @@ namespace lgx
 
 		void Draw(u32 vertex_count, u32 instance_count);
 
-		/* The buffer that the next DrawIndexed calls take their indices from, also after binding another pipeline */
+		/* The buffer that the next DrawIndexed and DrawIndexedIndirect calls take their indices from, also after binding another pipeline */
 		void BindIndexBuffer(Buffer& buffer, IndexFormat format);
 
 		/* Like Draw, except that the vertex shader gets the values in the index buffer, from first_index on, as its
 		   SV_VertexID. It reads the vertex itself from a storage buffer. */
 		void DrawIndexed(u32 index_count, u32 instance_count, u32 first_index = 0);
+
+		/* Draws draw_count times with the DrawIndexedArguments in the buffer, which follow each other from the offset on. A
+		   compute shader can write them, to let the GPU decide what is drawn. Use Barrier with IndirectRead after that.
+		   The offset is a multiple of four. */
+		void DrawIndexedIndirect(Buffer& arguments, u32 draw_count, u64 offset = 0);
 
 		void Dispatch(u32 x, u32 y, u32 z);
 

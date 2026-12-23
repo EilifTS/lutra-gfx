@@ -127,12 +127,28 @@ namespace lgx
 		ColorAttachment,
 		DepthAttachment,
 		IndexRead,
+		IndirectRead,
 		ShaderRead,
 		ComputeWrite,
 		ComputeReadWrite,
 		TransferSrc,
 		TransferDst,
 	};
+
+	/* One draw of CommandBuffer::DrawIndexedIndirect, as it is laid out in the buffer */
+	struct DrawIndexedArguments
+	{
+		u32 index_count{};
+		u32 instance_count{};
+		u32 first_index{};
+
+		/* Added to the values from the index buffer, so SV_VertexID includes it */
+		int32_t vertex_offset{};
+
+		/* The SV_InstanceID of the first instance */
+		u32 first_instance{};
+	};
+	static_assert(sizeof(DrawIndexedArguments) == 20);
 
 	/* The SPIR-V of a compiled shader, which only has to stay in memory until the pipeline is created */
 	using ShaderCode = std::span<const unsigned char>;

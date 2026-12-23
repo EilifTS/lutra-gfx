@@ -45,6 +45,8 @@ namespace lgx
 			return { vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests, vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eDepthStencilAttachmentWrite };
 		case ResourceUsage::IndexRead:
 			return { vk::PipelineStageFlagBits::eVertexInput, vk::AccessFlagBits::eIndexRead };
+		case ResourceUsage::IndirectRead:
+			return { vk::PipelineStageFlagBits::eDrawIndirect, vk::AccessFlagBits::eIndirectCommandRead };
 		case ResourceUsage::ShaderRead:
 			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderRead };
 		case ResourceUsage::ComputeWrite:
@@ -353,6 +355,16 @@ namespace lgx
 		assert(u64(first_index) + index_count <= bound_index_count);
 
 		cmd_buf->drawIndexed(index_count, instance_count, first_index, 0, 0);
+	}
+
+	void CommandBufferInternal::DrawIndexedIndirect(BufferInternal& arguments, u32 draw_count, u64 offset)
+	{
+		assert(bound_pipeline != nullptr);
+		assert(bound_index_count > 0);
+		assert(offset % 4 == 0 && offset + draw_count * sizeof(DrawIndexedArguments) <= arguments.Size());
+		assert(draw_count <= ctx->limits.maxDrawIndirectCount);
+
+		cmd_buf->drawIndexedIndirect(arguments.buffer.GetBuffer(), offset, draw_count, sizeof(DrawIndexedArguments));
 	}
 
 	void CommandBufferInternal::Dispatch(u32 x, u32 y, u32 z)

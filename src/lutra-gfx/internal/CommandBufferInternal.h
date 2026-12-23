@@ -47,6 +47,7 @@ namespace lgx
 		void Draw(u32 vertex_count, u32 instance_count);
 		void BindIndexBuffer(BufferInternal& buffer, IndexFormat format);
 		void DrawIndexed(u32 index_count, u32 instance_count, u32 first_index);
+		void DrawIndexedIndirect(BufferInternal& arguments, u32 draw_count, u64 offset);
 		void Dispatch(u32 x, u32 y, u32 z);
 
 		void Reset();

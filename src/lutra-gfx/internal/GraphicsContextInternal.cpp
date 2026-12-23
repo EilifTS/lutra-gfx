@@ -211,6 +211,21 @@ namespace lgx
 		return nullptr;
 	}
 
+	/* Returns null if the device supports everything that DrawIndexedIndirect needs */
+	static const char* find_missing_indirect_draw_support(vk::PhysicalDevice pd)
+	{
+		const vk::PhysicalDeviceFeatures features = pd.getFeatures2().features;
+		if (!features.multiDrawIndirect)
+		{
+			return "multiDrawIndirect";
+		}
+		if (!features.drawIndirectFirstInstance)
+		{
+			return "drawIndirectFirstInstance";
+		}
+		return nullptr;
+	}
+
 	static bool queueFamilyCompatible(vk::PhysicalDevice pd, vk::SurfaceKHR surface, const vk::QueueFamilyProperties props, u32 family_index)
 	{
 		/* The queue family have to support graphics operations */
@@ -254,6 +269,10 @@ namespace lgx
 			}
 
 			const char* missing_support = FindMissingResourceTableSupport(pd);
+			if (missing_support == nullptr)
+			{
+				missing_support = find_missing_indirect_draw_support(pd);
+			}
 			if (missing_support != nullptr)
 			{
 				rejected_devices += "\n  " + device_name + ": does not support " + missing_support;
@@ -323,6 +342,8 @@ namespace lgx
 		vk::PhysicalDeviceFeatures2 features2{
 			.pNext = &features13,
 			.features = {
+				.multiDrawIndirect = true,
+				.drawIndirectFirstInstance = true,
 				.samplerAnisotropy = supported_core_features.samplerAnisotropy,
 				.shaderStorageImageExtendedFormats = supported_core_features.shaderStorageImageExtendedFormats,
 			},

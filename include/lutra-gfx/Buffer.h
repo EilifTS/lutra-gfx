@@ -11,7 +11,7 @@ namespace lgx
 
 	enum class BufferType
 	{
-		/* Can also be an index buffer, see CommandBuffer::BindIndexBuffer */
+		/* Can also hold indices for CommandBuffer::BindIndexBuffer and draws for CommandBuffer::DrawIndexedIndirect */
 		StorageBuffer,
 	};
 
