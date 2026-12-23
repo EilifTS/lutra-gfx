@@ -51,6 +51,8 @@ namespace lgx
 		};
 
 		const vk::PipelineRasterizationStateCreateInfo raster_info{
+			.cullMode = info.cull_back_faces ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone,
+			.frontFace = vk::FrontFace::eClockwise,
 			.lineWidth = 1.0f,
 		};
 
@@ -60,13 +62,19 @@ namespace lgx
 
 		const vk::PipelineDepthStencilStateCreateInfo depth_stencil_info{
 			.depthTestEnable = info.ds_info.depth_enabled,
-			.depthWriteEnable = info.ds_info.depth_enabled,
+			.depthWriteEnable = info.ds_info.depth_write_enabled,
 			.depthCompareOp = vk::CompareOp::eGreaterOrEqual,
 			.stencilTestEnable = false,
 		};
 
 		const vk::PipelineColorBlendAttachmentState blend_attachment_info{
-			.blendEnable = false,
+			.blendEnable = info.blend_mode != BlendMode::None,
+			.srcColorBlendFactor = info.blend_mode == BlendMode::Alpha ? vk::BlendFactor::eSrcAlpha : vk::BlendFactor::eOne,
+			.dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+			.colorBlendOp = vk::BlendOp::eAdd,
+			.srcAlphaBlendFactor = vk::BlendFactor::eOne,
+			.dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+			.alphaBlendOp = vk::BlendOp::eAdd,
 			.colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 		};
 

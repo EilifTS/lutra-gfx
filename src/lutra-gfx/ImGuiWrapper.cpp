@@ -112,7 +112,11 @@ namespace lgx
 		ImGui::Render();
 		ImDrawData* draw_data = ImGui::GetDrawData();
 
-		vk::CommandBuffer cmd_buf = *frame_manager.internal->GetCurrentCommandBuffer().internal->cmd_buf;
+		/* ImGui draws on top of what the frame has rendered */
+		CommandBufferInternal& frame_cmd_buf = *frame_manager.internal->GetCurrentCommandBuffer().internal;
+		frame_cmd_buf.Barrier(frame_manager.internal->GetCurrentImage(), vk::ImageAspectFlagBits::eColor, ResourceUsage::ColorAttachment, ResourceUsage::ColorAttachment);
+
+		vk::CommandBuffer cmd_buf = *frame_cmd_buf.cmd_buf;
 
 		const vk::RenderingAttachmentInfo render_attachment_info{
 			.imageView = frame_manager.internal->GetCurrentImageView(),

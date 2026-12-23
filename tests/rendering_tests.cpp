@@ -182,3 +182,151 @@ TEST(Rendering, WithoutColorTargets_ClearsTheDepth)
 
 	EXPECT_EQ(ReadDepth(ctx, depth_buffer), 0.25f);
 }
+
+namespace
+{
+	/* Covers the whole target, with vertices that go clockwise on the screen by default */
+	struct Triangle
+	{
+		Color color{};
+		float depth{};
+		u32 is_counterclockwise{};
+	};
+
+	struct RenderedPixel
+	{
+		std::array<float, 4> color{};
+		float depth{};
+	};
+
+	/* Draws each triangle with its pipeline, all in the same rendering, on an opaque green that is the furthest away */
+	RenderedPixel DrawTriangles(GraphicsContext& ctx, const std::vector<std::pair<GraphicsPipelineInfo, Triangle>>& draws)
+	{
+		RenderTarget render_target(ctx, 4, 4, TextureFormat::RGBA16Float);
+		DepthStencilBuffer depth_buffer(ctx, 4, 4, DepthStencilFormat::D32);
+
+		std::vector<GraphicsPipeline> pipelines{};
+		for (auto [pipeline_info, triangle] : draws)
+		{
+			pipeline_info.ds_info.depth_enabled = true;
+			pipeline_info.color_formats = { TextureFormat::RGBA16Float };
+			pipeline_info.push_constant_size = sizeof(Triangle);
+			pipelines.push_back(CreateGraphicsPipeline(ctx, "ColoredTriangle", pipeline_info));
+		}
+
+		CommandBuffer cmd_buf(ctx);
+		cmd_buf.BeginRendering({
+			.color_targets = { { .view = render_target.DefaultView(), .clear_color = Color{ 0.0f, 1.0f, 0.0f, 1.0f } } },
+			.depth_target = { .view = depth_buffer.DefaultView(), .clear_depth = 0.0f },
+			.width = 4,
+			.height = 4,
+		});
+		for (size_t i = 0; i < draws.size(); i++)
+		{
+			cmd_buf.BindPipeline(pipelines[i]);
+			cmd_buf.PushConstants(&draws[i].second, sizeof(Triangle));
+			cmd_buf.Draw(3, 1);
+		}
+		cmd_buf.EndRendering();
+		SubmitAndWait(ctx, cmd_buf);
+
+		return { ReadColor(ctx, render_target), ReadDepth(ctx, depth_buffer) };
+	}
+
+	constexpr Color red{ 1.0f, 0.0f, 0.0f, 1.0f };
+	constexpr std::array<float, 4> green_pixel = { 0.0f, 1.0f, 0.0f, 1.0f };
+	constexpr std::array<float, 4> red_pixel = { 1.0f, 0.0f, 0.0f, 1.0f };
+	constexpr std::array<float, 4> blue_pixel = { 0.0f, 0.0f, 1.0f, 1.0f };
+}
+
+TEST(Pipeline, BlendModeNone_ReplacesTheTarget)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { {}, { .color = { 0.8f, 0.0f, 0.4f, 0.25f } } } });
+
+	ExpectColor(pixel.color, { 0.8f, 0.0f, 0.4f, 0.25f });
+}
+
+TEST(Pipeline, BlendModeAlpha_CoversTheTargetByTheAlpha)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .blend_mode = BlendMode::Alpha }, { .color = { 0.8f, 0.0f, 0.4f, 0.25f } } } });
+
+	ExpectColor(pixel.color, { 0.2f, 0.75f, 0.1f, 1.0f });
+}
+
+TEST(Pipeline, BlendModePremultipliedAlpha_AddsTheColorAsItIs)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .blend_mode = BlendMode::PremultipliedAlpha }, { .color = { 0.8f, 0.0f, 0.4f, 0.25f } } } });
+
+	ExpectColor(pixel.color, { 0.8f, 0.75f, 0.4f, 1.0f });
+}
+
+TEST(Pipeline, CullBackFaces_KeepsClockwiseTriangles)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .cull_back_faces = true }, { .color = red } } });
+
+	ExpectColor(pixel.color, red_pixel);
+}
+
+TEST(Pipeline, CullBackFaces_SkipsCounterclockwiseTriangles)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .cull_back_faces = true }, { .color = red, .is_counterclockwise = true } } });
+
+	ExpectColor(pixel.color, green_pixel);
+}
+
+TEST(Pipeline, WithoutCulling_KeepsCounterclockwiseTriangles)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { {}, { .color = red, .is_counterclockwise = true } } });
+
+	ExpectColor(pixel.color, red_pixel);
+}
+
+TEST(Pipeline, DepthWriteEnabled_HidesWhatIsDrawnBehindIt)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, {
+		{ {}, { .color = red, .depth = 0.75f } },
+		{ {}, { .color = { 0.0f, 0.0f, 1.0f, 1.0f }, .depth = 0.5f } },
+	});
+
+	ExpectColor(pixel.color, red_pixel);
+	EXPECT_EQ(pixel.depth, 0.75f);
+}
+
+TEST(Pipeline, DepthWriteDisabled_DoesNotHideWhatIsDrawnBehindIt)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, {
+		{ { .ds_info = { .depth_write_enabled = false } }, { .color = red, .depth = 0.75f } },
+		{ {}, { .color = { 0.0f, 0.0f, 1.0f, 1.0f }, .depth = 0.5f } },
+	});
+
+	ExpectColor(pixel.color, blue_pixel);
+	EXPECT_EQ(pixel.depth, 0.5f);
+}
+
+TEST(Pipeline, DepthWriteDisabled_IsStillHiddenByWhatIsInFront)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, {
+		{ {}, { .color = red, .depth = 0.75f } },
+		{ { .ds_info = { .depth_write_enabled = false } }, { .color = { 0.0f, 0.0f, 1.0f, 1.0f }, .depth = 0.5f } },
+	});
+
+	ExpectColor(pixel.color, red_pixel);
+}
