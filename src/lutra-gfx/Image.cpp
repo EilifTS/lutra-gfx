@@ -1,79 +1,72 @@
 #include <lutra-gfx/Image.h>
 #include "internal/ReadFile.h"
-#include <spng.h>
 #include <fstream>
+#include <limits>
 #include <memory>
-#include <utility>
+
+/* Static, so that it does not clash with the stb of a project that uses this library */
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#include <stb_image.h>
+
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STB_IMAGE_WRITE_STATIC
+#define STBI_WRITE_NO_STDIO
+#include <stb_image_write.h>
 
 namespace lgx
 {
+	static constexpr int channel_count = 4;
+
 	bool Image::Load(const char* filename)
 	{
-		const std::optional<std::vector<char>> png_data = ReadFile(filename);
-		if (!png_data)
+		const std::optional<std::vector<char>> file_content = ReadFile(filename);
+		return file_content && LoadFromMemory(file_content->data(), file_content->size());
+	}
+
+	bool Image::LoadFromMemory(const void* file_content, size_t size)
+	{
+		if (size > static_cast<size_t>(std::numeric_limits<int>::max()))
 		{
 			return false;
 		}
 
-		const std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)> ctx(spng_ctx_new(0), spng_ctx_free);
-		if (spng_set_png_buffer(ctx.get(), png_data->data(), png_data->size()) != 0)
+		int decoded_width = 0;
+		int decoded_height = 0;
+		int file_channel_count = 0;
+		const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> decoded(
+			stbi_load_from_memory(static_cast<const stbi_uc*>(file_content), static_cast<int>(size), &decoded_width, &decoded_height, &file_channel_count, channel_count),
+			stbi_image_free);
+		if (decoded == nullptr)
 		{
 			return false;
 		}
 
-		spng_ihdr image_header{};
-		if (spng_get_ihdr(ctx.get(), &image_header) != 0)
-		{
-			return false;
-		}
-
-		size_t decoded_size = 0;
-		if (spng_decoded_image_size(ctx.get(), SPNG_FMT_RGBA8, &decoded_size) != 0)
-		{
-			return false;
-		}
-
-		std::vector<char> decoded_data(decoded_size);
-		if (spng_decode_image(ctx.get(), decoded_data.data(), decoded_size, SPNG_FMT_RGBA8, SPNG_DECODE_TRNS) != 0)
-		{
-			return false;
-		}
-
-		width = image_header.width;
-		height = image_header.height;
-		data = std::move(decoded_data);
+		width = static_cast<u32>(decoded_width);
+		height = static_cast<u32>(decoded_height);
+		data.assign(decoded.get(), decoded.get() + size_t(channel_count) * width * height);
 		return true;
+	}
+
+	static void write_to_file(void* file, void* png, int size)
+	{
+		static_cast<std::ofstream*>(file)->write(static_cast<const char*>(png), size);
 	}
 
 	bool Image::Save(const char* filename) const
 	{
-		spng_ctx* ctx = spng_ctx_new(SPNG_CTX_ENCODER);
-		spng_set_option(ctx, SPNG_ENCODE_TO_BUFFER, 1);
-
-		spng_ihdr image_header{
-			.width = width,
-			.height = height,
-			.bit_depth = 8,
-			.color_type = SPNG_COLOR_TYPE_TRUECOLOR_ALPHA,
-		};
-		spng_set_ihdr(ctx, &image_header);
-
-		bool saved = false;
-		if (spng_encode_image(ctx, data.data(), data.size(), SPNG_FMT_PNG, SPNG_ENCODE_FINALIZE) == 0)
+		if (data.empty())
 		{
-			size_t png_size = 0;
-			int error = 0;
-			void* png_data = spng_get_png_buffer(ctx, &png_size, &error);
-			if (error == 0)
-			{
-				std::ofstream file(filename, std::ios::binary);
-				file.write(static_cast<const char*>(png_data), static_cast<std::streamsize>(png_size));
-				saved = file.good();
-			}
-			free(png_data);
+			return false;
 		}
 
-		spng_ctx_free(ctx);
-		return saved;
+		std::ofstream file(filename, std::ios::binary);
+		const int stride = channel_count * static_cast<int>(width);
+		const bool encoded = stbi_write_png_to_func(write_to_file, &file, static_cast<int>(width), static_cast<int>(height), channel_count, data.data(), stride) != 0;
+		file.close();
+		return encoded && file.good();
 	}
 }

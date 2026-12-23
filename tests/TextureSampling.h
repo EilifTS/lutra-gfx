@@ -10,6 +10,7 @@ namespace lgx
 {
 	/* The indices are those of the constants in Bindless.hlsli */
 	constexpr u32 linear_clamp = 0;
+	constexpr u32 linear_wrap = 1;
 	constexpr u32 point_clamp = 2;
 
 	inline ComputePipeline CreateComputePipeline(GraphicsContext& ctx, const std::string& shader, u32 push_constant_size)

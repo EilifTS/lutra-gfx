@@ -26,7 +26,7 @@ namespace lgx
     [[vk::binding(3, 0)]]
     SamplerState samplers[4];
 
-    // The linear ones also blend between mips
+    // The linear ones also blend between mips, and keep surfaces sharp that are seen at a low angle
     static const uint linear_clamp = 0;
     static const uint linear_wrap = 1;
     static const uint point_clamp = 2;
