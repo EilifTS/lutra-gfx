@@ -26,6 +26,19 @@ namespace lgx
 		TriangleList,
 	};
 
+	/* How a pipeline combines the colors of its pixel shader with what the target already has */
+	enum class BlendMode
+	{
+		/* Replaces it */
+		None,
+
+		/* Covers it by the alpha of the shader: color * alpha + target * (1 - alpha) */
+		Alpha,
+
+		/* For colors that are already multiplied by their alpha: color + target * (1 - alpha) */
+		PremultipliedAlpha,
+	};
+
 	enum class DepthStencilFormat
 	{
 		D32,
@@ -130,10 +143,19 @@ namespace lgx
 		{
 			bool depth_enabled{ false };
 			DepthStencilFormat ds_format{};
+
+			/* Turn it off for something transparent, which is hidden by what is in front of it but hides nothing itself */
+			bool depth_write_enabled{ true };
 		};
 		DSInfo ds_info{};
 
 		PrimitiveTopology topology{ PrimitiveTopology::TriangleList };
+
+		/* Skips the triangles whose vertices go counterclockwise on the screen, like Direct3D does by default */
+		bool cull_back_faces{ false };
+
+		/* The same for every color target */
+		BlendMode blend_mode{ BlendMode::None };
 
 		/* The formats of the color targets this pipeline renders to, in the order of RenderingDescription::color_targets */
 		std::vector<TextureFormat> color_formats{ TextureFormat::RGBA8 };
