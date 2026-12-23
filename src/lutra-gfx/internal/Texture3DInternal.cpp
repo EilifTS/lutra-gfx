@@ -59,11 +59,11 @@ namespace lgx
 
 		view = create_view(*ctx.device, vma_image.GetImage(), format, 0, mip_count);
 		sampled_slot = ctx.resource_table->AddSampledImage(*view);
-		for (u32 mip = 0; mip < mip_count; mip++)
+		if (info.storage)
 		{
-			mip_views.push_back(create_view(*ctx.device, vma_image.GetImage(), format, mip, 1));
-			if (info.storage)
+			for (u32 mip = 0; mip < mip_count; mip++)
 			{
+				mip_views.push_back(create_view(*ctx.device, vma_image.GetImage(), format, mip, 1));
 				storage_slots.push_back(ctx.resource_table->AddStorageImage(*mip_views.back()));
 			}
 		}

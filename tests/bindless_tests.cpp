@@ -275,6 +275,47 @@ TEST(Bindless, StorageImages_AreWrittenByIndex)
 	EXPECT_EQ(second_mip, 7.0f);
 }
 
+TEST(Bindless, Mips_CanBeGeneratedFromTheOneBefore)
+{
+	GraphicsContext ctx("Test context");
+	Texture3D texture(ctx, { .width = 4, .height = 4, .depth = 4, .format = TextureFormat::R32Float, .mip_count = 3, .storage = true });
+	std::vector<float> texels(4 * 4 * 4);
+	for (size_t i = 0; i < texels.size(); i++)
+	{
+		texels[i] = static_cast<float>(i);
+	}
+	ComputePipeline pipeline = CreateBindlessComputePipeline(ctx, "BindlessDownsample", 3 * sizeof(u32));
+
+	CommandBuffer cmd_buf(ctx);
+	cmd_buf.ScheduleUpload(texels.data(), texture, 0);
+	cmd_buf.Barrier(texture, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
+	cmd_buf.BindPipeline(pipeline);
+	for (u32 mip = 1; mip < texture.MipCount(); mip++)
+	{
+		const std::array<u32, 3> constants = { texture.Index(), mip - 1, texture.StorageIndex(mip) };
+		const u32 side = CalculateMipSize(texture.Width(), mip);
+		cmd_buf.PushConstants(constants.data(), sizeof(constants));
+		cmd_buf.Dispatch(side, side, side);
+		cmd_buf.Barrier(texture, ResourceUsage::ComputeWrite, ResourceUsage::ShaderRead);
+	}
+	cmd_buf.Barrier(texture, ResourceUsage::ComputeWrite, ResourceUsage::TransferSrc);
+	SubmitAndWait(ctx, cmd_buf);
+
+	/* The average of eight texels is the first of them, plus half a step along x (1), y (4) and z (16) */
+	std::vector<float> first_generated_mip(2 * 2 * 2);
+	Download(ctx, texture, first_generated_mip.data(), 1);
+	const std::vector<float> expected = { 10.5f, 12.5f, 18.5f, 20.5f, 42.5f, 44.5f, 50.5f, 52.5f };
+	constexpr float tolerance = 0.01f;
+	for (size_t i = 0; i < expected.size(); i++)
+	{
+		EXPECT_NEAR(first_generated_mip[i], expected[i], tolerance) << "texel " << i;
+	}
+
+	float last_mip = 0.0f;
+	Download(ctx, texture, &last_mip, 2);
+	EXPECT_NEAR(last_mip, 31.5f, tolerance);
+}
+
 /* The indices are those of the constants in Bindless.hlsli */
 class BindlessSampler : public testing::TestWithParam<std::tuple<u32, float, float>>
 {

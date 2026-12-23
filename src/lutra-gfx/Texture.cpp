@@ -24,10 +24,6 @@ namespace lgx
 		return internal->sampled_slot.Index();
 	}
 
-	TextureView Texture::DefaultView() const {
-		return *internal->view;
-	}
-
 #ifdef USE_IMGUI
 	void* Texture::GetImGuiID() const {
 		return static_cast<void*>(internal->imgui_set);

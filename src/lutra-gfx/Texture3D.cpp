@@ -28,15 +28,4 @@ namespace lgx
 		assert(mip < internal->storage_slots.size());
 		return internal->storage_slots[mip].Index();
 	}
-
-	TextureView Texture3D::DefaultView() const
-	{
-		return *internal->view;
-	}
-
-	TextureView Texture3D::MipView(u32 mip) const
-	{
-		assert(mip < internal->mip_count);
-		return *internal->mip_views[mip];
-	}
 }

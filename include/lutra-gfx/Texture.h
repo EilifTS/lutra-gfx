@@ -20,8 +20,6 @@ namespace lgx
 		u32 Width() const;
 		u32 Height() const;
 
-		TextureView DefaultView() const;
-
 		/* The index in lgx::textures_2d of Bindless.hlsli, which another texture can get once this one is destroyed */
 		u32 Index() const;
 

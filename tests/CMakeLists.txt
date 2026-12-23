@@ -22,7 +22,7 @@ gtest_discover_tests(tests PROPERTIES
     FAIL_REGULAR_EXPRESSION "VL ERROR")
 
 set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
-foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessSample BindlessStorageImages DoubleBuffer FloatAtomicAdd PushConstants Texture3DFill Texture3DFillSnorm Texture3DSample)
+foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessDownsample BindlessSample BindlessStorageImages DoubleBuffer FloatAtomicAdd PushConstants Texture3DFill Texture3DFillSnorm Texture3DSample)
     lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
 endforeach()
 lutra_gfx_compile_shader(${SHADER_DIR}/BindlessDraw.hlsl vs ${SHADER_DIR}/BindlessDraw.vs.spv)
