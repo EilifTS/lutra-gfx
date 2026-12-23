@@ -60,8 +60,8 @@ namespace lgx
 		};
 
 		const vk::ImageMemoryBarrier image_barrier{
-			.srcAccessMask = vk::AccessFlagBits::eNone,
-			.dstAccessMask = vk::AccessFlagBits::eNone,
+			.srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
+			.dstAccessMask = vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
 			.oldLayout = old_layout,
 			.newLayout = new_layout,
 			.srcQueueFamilyIndex = vk::QueueFamilyIgnored,
