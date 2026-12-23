@@ -23,10 +23,7 @@ namespace lgx
 		internal = MakeInternal<CommandBufferInternal>(*ctx.internal);
 	}
 
-	void CommandBuffer::BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear)
-	{
-		internal->BeginRendering(*reinterpret_cast<vk::ImageView*>(&color_view), *reinterpret_cast<vk::ImageView*>(&ds_view), width, height, clear);
-	}
+	void CommandBuffer::BeginRendering(const RenderingDescription& description) { internal->BeginRendering(description); }
 
 	void CommandBuffer::EndRendering() { internal->EndRendering(); }
 
@@ -51,7 +48,7 @@ namespace lgx
 	}
 	void CommandBuffer::Barrier(RenderTarget& render_target, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(render_target.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
+		internal->Barrier(render_target.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
 	}
 	void CommandBuffer::Barrier(Texture3D& texture, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
@@ -84,7 +81,7 @@ namespace lgx
 
 	void Download(GraphicsContext& ctx, RenderTarget& src_render_target, void* dst_ptr)
 	{
-		DownloadInternal(*ctx.internal, *src_render_target.internal, dst_ptr);
+		DownloadInternal(*ctx.internal, src_render_target.internal->image, dst_ptr, 0);
 	}
 
 	void Download(GraphicsContext& ctx, Texture3D& src_texture, void* dst_ptr, u32 mip)

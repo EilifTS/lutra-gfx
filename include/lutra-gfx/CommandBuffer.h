@@ -1,4 +1,7 @@
 #pragma once
+#include <optional>
+#include <vector>
+
 #include "CommonStructs.h"
 #include "Texture.h"
 #include "InternalPtr.h"
@@ -15,13 +18,50 @@ namespace lgx
 	class RenderTarget;
 	class Texture3D;
 
+	struct Color
+	{
+		float r{};
+		float g{};
+		float b{};
+		float a{ 1.0f };
+	};
+
+	struct ColorTarget
+	{
+		TextureView view{};
+
+		/* What the target is filled with first. Without it what is already there is kept. */
+		std::optional<Color> clear_color{};
+	};
+
+	struct DepthTarget
+	{
+		TextureView view{};
+
+		/* Like ColorTarget::clear_color. Pipelines keep what has the greatest depth, so 0 is the furthest away. */
+		std::optional<float> clear_depth{};
+	};
+
+	struct RenderingDescription
+	{
+		/* Shaders write to them with SV_Target0, SV_Target1 and so on. Every GPU supports at least four. */
+		std::vector<ColorTarget> color_targets{};
+
+		/* Without a view there is no depth */
+		DepthTarget depth_target{};
+
+		/* The area that is rendered to, from the top left corner. It has to fit in every target. */
+		u32 width{};
+		u32 height{};
+	};
+
 	class CommandBuffer
 	{
 	public:
 		CommandBuffer() = default;
 		CommandBuffer(GraphicsContext& ctx);
 
-		void BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear);
+		void BeginRendering(const RenderingDescription& description);
 		void EndRendering();
 
 
@@ -78,7 +118,7 @@ namespace lgx
 	   buffer and waits for it, then copies the result into dst_ptr. Not meant for per-frame
 	   use - for that, schedule your own copy through a persistent CommandBuffer instead.
 	   dst_ptr must point at a buffer at least `size` bytes for the Buffer overload, or at
-	   least Width() * Height() * 4 bytes for the RenderTarget overload. */
+	   least Width() * Height() * TextureFormatSize(Format()) bytes for the RenderTarget overload. */
 	void Download(GraphicsContext& ctx, Buffer& src_buffer, void* dst_ptr, u64 size, u64 src_offset = 0);
 	void Download(GraphicsContext& ctx, RenderTarget& src_render_target, void* dst_ptr);
 	/* Reads one mip, tightly packed like ScheduleUpload takes it, so dst_ptr has to fit the whole mip */

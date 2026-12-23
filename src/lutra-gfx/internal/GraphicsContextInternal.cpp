@@ -149,16 +149,16 @@ namespace lgx
 		return vk::UniqueSurfaceKHR(temp_surface, instance);
 	}
 
-	static ColorFormat select_swapchain_format(vk::PhysicalDevice phys_dev, vk::SurfaceKHR surface)
+	static TextureFormat select_swapchain_format(vk::PhysicalDevice phys_dev, vk::SurfaceKHR surface)
 	{
-		/* Only formats exposed through ColorFormat are supported. Prefer RGBA8 (matches RenderTargets),
+		/* Only formats exposed through TextureFormat are supported. Prefer RGBA8 (matches most RenderTargets),
 		   but some platforms (e.g. MoltenVK) only offer BGRA. */
 		std::vector<vk::SurfaceFormatKHR> supported_surface_formats = VkCheck(phys_dev.getSurfaceFormatsKHR(surface));
-		for (const ColorFormat preferred : { ColorFormat::RGBA8, ColorFormat::BGRA8 })
+		for (const TextureFormat preferred : { TextureFormat::RGBA8, TextureFormat::BGRA8 })
 		{
 			for (const vk::SurfaceFormatKHR& f : supported_surface_formats)
 			{
-				if (f.format == convert_color_format(preferred) && f.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
+				if (f.format == convert_texture_format(preferred) && f.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
 				{
 					return preferred;
 				}

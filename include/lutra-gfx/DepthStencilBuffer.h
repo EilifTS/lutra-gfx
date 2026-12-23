@@ -19,5 +19,10 @@ namespace lgx
 		u32 Height() const;
 
 		TextureView DefaultView() const;
+
+		/* The index in lgx::textures_2d of Bindless.hlsli, to read the depth from the red channel. Not every GPU can filter
+		   it, so use Load or a point sampler. It can not be read while it is rendered to, so a Barrier from DepthAttachment
+		   to ShaderRead is needed first. Another texture can get the index once this one is destroyed. */
+		u32 Index() const;
 	};
 }

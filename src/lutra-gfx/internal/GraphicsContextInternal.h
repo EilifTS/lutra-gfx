@@ -33,7 +33,7 @@ namespace lgx
 
 		vk::UniqueSurfaceKHR surface{};
 		/* Format the swapchain uses (always sRGB-nonlinear color space). Only meaningful when there is a window. */
-		ColorFormat swapchain_color_format{};
+		TextureFormat swapchain_color_format{};
 
 		/* The optional features that were requested and are supported by the device */
 		GraphicsFeatures enabled_features{};

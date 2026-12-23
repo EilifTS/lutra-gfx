@@ -21,6 +21,24 @@ namespace lgx
 		return VkCheck(dev.createImageViewUnique(view_info));
 	}
 
+	static vk::FormatFeatureFlags get_supported_features(GraphicsContextInternal& ctx, TextureFormat format)
+	{
+		return ctx.physical_device.getFormatProperties(convert_texture_format(format)).optimalTilingFeatures;
+	}
+
+	static void require_feature(GraphicsContextInternal& ctx, TextureFormat format, vk::FormatFeatureFlagBits feature, const char* use)
+	{
+		if (!(get_supported_features(ctx, format) & feature))
+		{
+			FatalError(std::string("The GPU does not support ") + use + " textures with the format " + vk::to_string(convert_texture_format(format)));
+		}
+	}
+
+	bool IsStorageSupported(GraphicsContextInternal& ctx, TextureFormat format)
+	{
+		return static_cast<bool>(get_supported_features(ctx, format) & vk::FormatFeatureFlagBits::eStorageImage);
+	}
+
 	MipmappedImage::MipmappedImage(GraphicsContextInternal& ctx, vk::CommandBuffer cmd_buf, const MipmappedImageDescription& description)
 		: format(description.format), extent(description.extent), mip_count(description.mip_count)
 	{
@@ -30,17 +48,16 @@ namespace lgx
 		const vk::Format vk_format = convert_texture_format(format);
 
 		vk::ImageUsageFlags usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
-		vk::FormatFeatureFlags needed_features = vk::FormatFeatureFlagBits::eSampledImage;
+		require_feature(ctx, format, vk::FormatFeatureFlagBits::eSampledImage, "sampling");
 		if (description.storage)
 		{
 			usage |= vk::ImageUsageFlagBits::eStorage;
-			needed_features |= vk::FormatFeatureFlagBits::eStorageImage;
+			require_feature(ctx, format, vk::FormatFeatureFlagBits::eStorageImage, "compute shaders that write to");
 		}
-
-		const vk::FormatFeatureFlags supported_features = ctx.physical_device.getFormatProperties(vk_format).optimalTilingFeatures;
-		if ((supported_features & needed_features) != needed_features)
+		if (description.color_attachment)
 		{
-			FatalError("The GPU does not support textures with the format " + vk::to_string(vk_format) + (description.storage ? " and storage" : ""));
+			usage |= vk::ImageUsageFlagBits::eColorAttachment;
+			require_feature(ctx, format, vk::FormatFeatureFlagBits::eColorAttachment, "rendering to");
 		}
 
 		VmaAllocationCreateInfo vma_info{};

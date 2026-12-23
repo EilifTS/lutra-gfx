@@ -92,41 +92,52 @@ namespace lgx
 		VkCheck(cmd_buf->begin(begin_info));
 	}
 
-	void CommandBufferInternal::BeginRendering(vk::ImageView color_view, vk::ImageView ds_view, u32 width, u32 height, bool clear)
+	static vk::ImageView to_vk_view(TextureView view)
 	{
-		const std::array<float, 4> clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
-		const float clear_depth = 0.0f;
+		return *reinterpret_cast<vk::ImageView*>(&view);
+	}
 
-		const vk::ClearValue vk_clear_color{
-			.color = { .float32 = clear_color },
-		};
-
-		const vk::ClearValue vk_clear_depth{
-			.depthStencil = { .depth = clear_depth }
-		};
-
-		const vk::RenderingAttachmentInfo color_attachment_info{
-			.imageView = color_view,
+	static vk::RenderingAttachmentInfo describe_color_attachment(const ColorTarget& target)
+	{
+		const Color color = target.clear_color.value_or(Color{});
+		return {
+			.imageView = to_vk_view(target.view),
 			.imageLayout = vk::ImageLayout::eGeneral,
-			.loadOp = clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
+			.loadOp = target.clear_color ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
 			.storeOp = vk::AttachmentStoreOp::eStore,
-			.clearValue = vk_clear_color,
+			.clearValue = { .color = { .float32 = std::array<float, 4>{ color.r, color.g, color.b, color.a } } },
 		};
+	}
 
-		const vk::RenderingAttachmentInfo ds_attachment_info{
-			.imageView = ds_view,
+	static vk::RenderingAttachmentInfo describe_depth_attachment(const DepthTarget& target)
+	{
+		return {
+			.imageView = to_vk_view(target.view),
 			.imageLayout = vk::ImageLayout::eGeneral,
-			.loadOp = clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
+			.loadOp = target.clear_depth ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
 			.storeOp = vk::AttachmentStoreOp::eStore,
-			.clearValue = vk_clear_depth,
+			.clearValue = { .depthStencil = { .depth = target.clear_depth.value_or(0.0f) } },
 		};
+	}
+
+	void CommandBufferInternal::BeginRendering(const RenderingDescription& description)
+	{
+		const u32 width = description.width;
+		const u32 height = description.height;
+
+		std::vector<vk::RenderingAttachmentInfo> color_attachment_infos{};
+		for (const ColorTarget& color_target : description.color_targets)
+		{
+			color_attachment_infos.push_back(describe_color_attachment(color_target));
+		}
+		const vk::RenderingAttachmentInfo depth_attachment_info = describe_depth_attachment(description.depth_target);
 
 		const vk::RenderingInfo rendering_info{
 			.renderArea = { 0, 0, width, height},
 			.layerCount = 1,
-			.colorAttachmentCount = 1,
-			.pColorAttachments = &color_attachment_info,
-			.pDepthAttachment = ds_view == VK_NULL_HANDLE ? nullptr : &ds_attachment_info,
+			.colorAttachmentCount = static_cast<u32>(color_attachment_infos.size()),
+			.pColorAttachments = color_attachment_infos.data(),
+			.pDepthAttachment = description.depth_target.view == nullptr ? nullptr : &depth_attachment_info,
 		};
 
 		cmd_buf->beginRendering(rendering_info);
@@ -435,13 +446,6 @@ namespace lgx
 		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
-	}
-
-	void DownloadInternal(GraphicsContextInternal& ctx, RenderTargetInternal& src_render_target, void* dst_ptr)
-	{
-		const vk::Extent3D extent{ src_render_target.width, src_render_target.height, 1 };
-		const u64 size = u64(extent.width) * extent.height * TextureFormatSize(TextureFormat::RGBA8);
-		download_color_mip(ctx, src_render_target.vma_image.GetImage(), 0, extent, size, dst_ptr);
 	}
 
 	void DownloadInternal(GraphicsContextInternal& ctx, MipmappedImage& src_image, void* dst_ptr, u32 mip)

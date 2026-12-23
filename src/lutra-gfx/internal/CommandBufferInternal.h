@@ -1,4 +1,5 @@
 #pragma once
+#include <lutra-gfx/CommandBuffer.h>
 #include <lutra-gfx/GraphicsContext.h>
 #include "BufferMemoryAllocator.h"
 #include "GraphicsContextInternal.h"
@@ -27,7 +28,7 @@ namespace lgx
 
 		vk::UniqueCommandBuffer cmd_buf{};
 
-		void BeginRendering(vk::ImageView color_view, vk::ImageView ds_view, u32 width, u32 height, bool clear);
+		void BeginRendering(const RenderingDescription& description);
 		void EndRendering();
 
 		void BindPipeline(GraphicsPipelineInternal& pipeline);
@@ -63,6 +64,5 @@ namespace lgx
 	   complete, then copies the result into dst_ptr. Meant for tests/tools, not a hot path -
 	   for per-frame work, schedule your own copy via a persistent CommandBuffer instead. */
 	void DownloadInternal(GraphicsContextInternal& ctx, BufferInternal& src_buffer, void* dst_ptr, u64 size, u64 src_offset);
-	void DownloadInternal(GraphicsContextInternal& ctx, RenderTargetInternal& src_render_target, void* dst_ptr);
 	void DownloadInternal(GraphicsContextInternal& ctx, MipmappedImage& src_image, void* dst_ptr, u32 mip);
 }
