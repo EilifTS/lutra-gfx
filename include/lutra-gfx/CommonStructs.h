@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <inttypes.h>
 #include <span>
 
@@ -37,14 +38,20 @@ namespace lgx
 		BGRA8,
 	};
 
-	/* Formats of the texels of a Texture3D. The Snorm and Unorm formats are read and written as floats
-	   in shaders, between -1 and 1 and between 0 and 1. */
+	/* Formats of the texels of a Texture or Texture3D. The Snorm and Unorm formats are read and written as floats
+	   in shaders, between -1 and 1 and between 0 and 1. RGBA8 is Unorm too. RGBA8Srgb is for colors, such as those of
+	   most images, which shaders then read as linear values. */
 	enum class TextureFormat
 	{
 		R8Unorm,
 		R8Snorm,
+		R16Float,
 		R32Float,
+		RG16Float,
 		RGBA8,
+		RGBA8Srgb,
+		RGBA8Snorm,
+		RGBA16Float,
 		RGBA32Float,
 	};
 
@@ -56,11 +63,34 @@ namespace lgx
 		{
 		case TextureFormat::R8Unorm: return 1;
 		case TextureFormat::R8Snorm: return 1;
+		case TextureFormat::R16Float: return 2;
 		case TextureFormat::R32Float: return 4;
+		case TextureFormat::RG16Float: return 4;
 		case TextureFormat::RGBA8: return 4;
+		case TextureFormat::RGBA8Srgb: return 4;
+		case TextureFormat::RGBA8Snorm: return 4;
+		case TextureFormat::RGBA16Float: return 8;
 		case TextureFormat::RGBA32Float: return 16;
 		}
 		return 0;
+	}
+
+	/* The size of a mip level, which is half of the one before it down to one texel */
+	inline u32 CalculateMipSize(u32 size, u32 mip)
+	{
+		const u32 mip_size = size >> mip;
+		return mip_size > 0 ? mip_size : 1;
+	}
+
+	/* The number of mips it takes to get down to a single texel, for the mip_count of a texture */
+	inline u32 CalculateMipCount(u32 width, u32 height, u32 depth = 1)
+	{
+		u32 mip_count = 1;
+		for (u32 largest_side = std::max(width, std::max(height, depth)); largest_side > 1; largest_side >>= 1)
+		{
+			mip_count++;
+		}
+		return mip_count;
 	}
 
 	/* Optional device features an app can ask for when creating a GraphicsContext. They are only

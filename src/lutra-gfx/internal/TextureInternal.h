@@ -1,7 +1,6 @@
 #pragma once
-#include <lutra-gfx/Image.h>
-#include "VulkanHPP.h"
-#include "GraphicsContextInternal.h"
+#include <lutra-gfx/Texture.h>
+#include "MipmappedImage.h"
 
 namespace lgx
 {
@@ -9,25 +8,18 @@ namespace lgx
 	{
 	public:
 		TextureInternal() {};
-		TextureInternal(GraphicsContextInternal& ctx, const Image& image);
+		TextureInternal(GraphicsContextInternal& ctx, const Image& initial_content);
+		TextureInternal(GraphicsContextInternal& ctx, const TextureDescription& description);
 		~TextureInternal();
 
-#ifdef USE_IMGUI
-		void* GetImGuiID() const;
-#endif
-
-		vk::Device dev{};
-
-		VMAImage vma_image{};
-		vk::Format format{};
-		u32 width{};
-		u32 height{};
-		vk::UniqueImageView view{};
-		ResourceSlot sampled_slot{};
+		MipmappedImage image{};
 
 #ifdef USE_IMGUI
 		vk::UniqueSampler imgui_sampler{};
 		vk::DescriptorSet imgui_set{};
 #endif
+
+	private:
+		void create_image(GraphicsContextInternal& ctx, vk::CommandBuffer cmd_buf, const TextureDescription& description);
 	};
 }

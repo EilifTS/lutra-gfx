@@ -73,6 +73,7 @@ namespace lgx
 		const vk::SamplerCreateInfo info{
 			.magFilter = filter,
 			.minFilter = filter,
+			.mipmapMode = filter == vk::Filter::eLinear ? vk::SamplerMipmapMode::eLinear : vk::SamplerMipmapMode::eNearest,
 			.addressModeU = address_mode,
 			.addressModeV = address_mode,
 			.addressModeW = address_mode,

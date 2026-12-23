@@ -8,6 +8,7 @@
 #include "TextureInternal.h"
 #include "RenderTargetInternal.h"
 #include "Texture3DInternal.h"
+#include "MipmappedImage.h"
 
 namespace lgx
 {
@@ -36,10 +37,10 @@ namespace lgx
 		void CopyBuffer(BufferInternal& src_buffer, BufferInternal& dst_buffer, u64 size, u64 src_offset, u64 dst_offset);
 		void FillBuffer(BufferInternal& buffer, u32 value, u64 offset, u64 size);
 		void PushConstants(const void* data, u32 size, u32 offset);
-		void ScheduleUpload(const void* src_ptr, TextureInternal& dst_texture);
-		void ScheduleUpload(const void* src_ptr, Texture3DInternal& dst_texture, u32 mip);
+		void ScheduleUpload(const void* src_ptr, MipmappedImage& dst_image, u32 mip);
+		void GenerateMips(MipmappedImage& image);
 
-		void Barrier(vk::Image image, vk::ImageAspectFlags aspect, ResourceUsage prev_usage, ResourceUsage next_usage, u32 level_count = 1);
+		void Barrier(vk::Image image, vk::ImageAspectFlags aspect, ResourceUsage prev_usage, ResourceUsage next_usage, u32 level_count = 1, u32 base_mip = 0);
 		void Barrier(vk::Buffer buffer, ResourceUsage prev_usage, ResourceUsage next_usage);
 
 		void Draw(u32 vertex_count, u32 instance_count);
@@ -62,7 +63,6 @@ namespace lgx
 	   complete, then copies the result into dst_ptr. Meant for tests/tools, not a hot path -
 	   for per-frame work, schedule your own copy via a persistent CommandBuffer instead. */
 	void DownloadInternal(GraphicsContextInternal& ctx, BufferInternal& src_buffer, void* dst_ptr, u64 size, u64 src_offset);
-	void DownloadInternal(GraphicsContextInternal& ctx, TextureInternal& src_texture, void* dst_ptr);
 	void DownloadInternal(GraphicsContextInternal& ctx, RenderTargetInternal& src_render_target, void* dst_ptr);
-	void DownloadInternal(GraphicsContextInternal& ctx, Texture3DInternal& src_texture, void* dst_ptr, u32 mip);
+	void DownloadInternal(GraphicsContextInternal& ctx, MipmappedImage& src_image, void* dst_ptr, u32 mip);
 }

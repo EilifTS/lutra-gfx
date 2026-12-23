@@ -12,16 +12,25 @@ namespace lgx
 		internal = MakeInternal<TextureInternal>(*ctx.internal, image);
 	}
 
-	u32 Texture::Width() const {
-		return internal->width;
+	Texture::Texture(GraphicsContext& ctx, const TextureDescription& description)
+	{
+		internal = MakeInternal<TextureInternal>(*ctx.internal, description);
 	}
 
-	u32 Texture::Height() const {
-		return internal->height;
+	u32 Texture::Width() const { return internal->image.extent.width; }
+	u32 Texture::Height() const { return internal->image.extent.height; }
+	u32 Texture::MipCount() const { return internal->image.mip_count; }
+	TextureFormat Texture::Format() const { return internal->image.format; }
+
+	u32 Texture::Index() const
+	{
+		return internal->image.sampled_slot.Index();
 	}
 
-	u32 Texture::Index() const {
-		return internal->sampled_slot.Index();
+	u32 Texture::StorageIndex(u32 mip) const
+	{
+		assert(mip < internal->image.storage_slots.size());
+		return internal->image.storage_slots[mip].Index();
 	}
 
 #ifdef USE_IMGUI

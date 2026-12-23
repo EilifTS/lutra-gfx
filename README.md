@@ -45,6 +45,22 @@ const float4 color = lgx::textures_2d[constants.texture].Sample(lgx::samplers[lg
 Compile the shaders with the `include` folder of the library as an include path. An index that varies within a draw or
 dispatch has to be wrapped in `NonUniformResourceIndex`.
 
+A `Texture` can also be made without an image, with the format and mips you need. This one gets its mips from the GPU:
+
+```cpp
+Texture texture(ctx, {
+    .width = image.Width(),
+    .height = image.Height(),
+    .format = TextureFormat::RGBA8Srgb,
+    .mip_count = CalculateMipCount(image.Width(), image.Height()),
+});
+cmd_buf.ScheduleUpload(image.GetDataPtr(), texture);
+cmd_buf.GenerateMips(texture);
+cmd_buf.Barrier(texture, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
+```
+
+With `.storage = true` compute shaders can write to it, through `StorageIndex(mip)`.
+
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
 `VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
 

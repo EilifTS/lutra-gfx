@@ -37,12 +37,13 @@ namespace lgx
 	void CommandBuffer::CopyBuffer(Buffer& src_buffer, Buffer& dst_buffer, u64 size, u64 src_offset, u64 dst_offset) { internal->CopyBuffer(*src_buffer.internal, *dst_buffer.internal, size, src_offset, dst_offset); };
 	void CommandBuffer::FillBuffer(Buffer& buffer, u32 value, u64 offset, u64 size) { internal->FillBuffer(*buffer.internal, value, offset, size); };
 	void CommandBuffer::PushConstants(const void* data, u32 size, u32 offset) { internal->PushConstants(data, size, offset); };
-	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture& dst_texture) { internal->ScheduleUpload(src_ptr, *dst_texture.internal); };
-	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture3D& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, *dst_texture.internal, mip); };
+	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, dst_texture.internal->image, mip); };
+	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture3D& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, dst_texture.internal->image, mip); };
+	void CommandBuffer::GenerateMips(Texture& texture) { internal->GenerateMips(texture.internal->image); };
 
 	void CommandBuffer::Barrier(Texture& texture, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(texture.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
+		internal->Barrier(texture.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->image.mip_count);
 	}
 	void CommandBuffer::Barrier(DepthStencilBuffer& depth_stencil_buffer, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
@@ -54,7 +55,7 @@ namespace lgx
 	}
 	void CommandBuffer::Barrier(Texture3D& texture, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(texture.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->mip_count);
+		internal->Barrier(texture.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->image.mip_count);
 	}
 	void CommandBuffer::Barrier(Buffer& buffer, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
@@ -76,9 +77,9 @@ namespace lgx
 		DownloadInternal(*ctx.internal, *src_buffer.internal, dst_ptr, size, src_offset);
 	}
 
-	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr)
+	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr, u32 mip)
 	{
-		DownloadInternal(*ctx.internal, *src_texture.internal, dst_ptr);
+		DownloadInternal(*ctx.internal, src_texture.internal->image, dst_ptr, mip);
 	}
 
 	void Download(GraphicsContext& ctx, RenderTarget& src_render_target, void* dst_ptr)
@@ -88,6 +89,6 @@ namespace lgx
 
 	void Download(GraphicsContext& ctx, Texture3D& src_texture, void* dst_ptr, u32 mip)
 	{
-		DownloadInternal(*ctx.internal, *src_texture.internal, dst_ptr, mip);
+		DownloadInternal(*ctx.internal, src_texture.internal->image, dst_ptr, mip);
 	}
 }
