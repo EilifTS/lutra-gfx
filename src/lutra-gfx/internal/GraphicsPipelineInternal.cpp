@@ -64,7 +64,7 @@ namespace lgx
 		const vk::PipelineDepthStencilStateCreateInfo depth_stencil_info{
 			.depthTestEnable = info.ds_info.depth_enabled,
 			.depthWriteEnable = info.ds_info.depth_write_enabled,
-			.depthCompareOp = vk::CompareOp::eGreaterOrEqual,
+			.depthCompareOp = info.ds_info.depth_test == DepthTest::NearerOrEqual ? vk::CompareOp::eGreaterOrEqual : vk::CompareOp::eLessOrEqual,
 			.stencilTestEnable = false,
 		};
 
