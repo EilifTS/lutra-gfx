@@ -60,12 +60,6 @@ namespace lgx
 		u32 MipCount() const;
 		TextureFormat Format() const;
 
-		/* Every mip */
-		TextureView DefaultView() const;
-
-		/* A single mip */
-		TextureView MipView(u32 mip) const;
-
 		/* The index in lgx::textures_3d of Bindless.hlsli. The mip is picked in the shader with SampleLevel. Another texture can get the indices of
 		   a texture once it is destroyed. */
 		u32 Index() const;

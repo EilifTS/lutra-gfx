@@ -24,10 +24,8 @@ namespace lgx
 		vk::UniqueImageView view{};
 		ResourceSlot sampled_slot{};
 
-		/* One view per mip, a storage image can only be one mip */
+		/* One of each per mip, since a storage image can only be one mip. Empty for a texture without storage. */
 		std::vector<vk::UniqueImageView> mip_views{};
-
-		/* One per mip, empty for a texture without storage */
 		std::vector<ResourceSlot> storage_slots{};
 	};
 }
