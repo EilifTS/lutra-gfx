@@ -24,4 +24,8 @@ namespace lgx
 	TextureView DepthStencilBuffer::DefaultView() const {
 		return *internal->view;
 	}
+
+	u32 DepthStencilBuffer::Index() const {
+		return internal->sampled_slot.Index();
+	}
 }

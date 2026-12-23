@@ -73,7 +73,7 @@ TEST(Graphics, RenderTargetClearAndDownload)
 	EXPECT_EQ(rt.Height(), height);
 
 	lgx::CommandBuffer cmd_buf(ctx);
-	cmd_buf.BeginRendering(rt.DefaultView(), nullptr, width, height, true);
+	cmd_buf.BeginRendering({ .color_targets = { { .view = rt.DefaultView(), .clear_color = lgx::Color{} } }, .width = width, .height = height });
 	cmd_buf.EndRendering();
 	cmd_buf.Barrier(rt, lgx::ResourceUsage::ColorAttachment, lgx::ResourceUsage::TransferSrc);
 	lgx::SubmitAndWait(ctx, cmd_buf);
@@ -81,7 +81,7 @@ TEST(Graphics, RenderTargetClearAndDownload)
 	std::vector<uint8_t> pixels(static_cast<size_t>(width) * height * 4, 0xAA);
 	lgx::Download(ctx, rt, pixels.data());
 
-	/* BeginRendering's clear color is hardcoded to (0,0,0,1) -> RGBA8 (0,0,0,255) */
+	/* The default color is (0,0,0,1) -> RGBA8 (0,0,0,255) */
 	for (uint32_t i = 0; i < width * height; i++)
 	{
 		EXPECT_EQ(pixels[i * 4 + 0], 0);

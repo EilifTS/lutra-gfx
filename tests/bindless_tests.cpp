@@ -86,7 +86,7 @@ namespace
 		RenderTarget render_target(ctx, width, 1);
 
 		CommandBuffer cmd_buf(ctx);
-		cmd_buf.BeginRendering(render_target.DefaultView(), nullptr, width, 1, true);
+		cmd_buf.BeginRendering({ .color_targets = { { .view = render_target.DefaultView(), .clear_color = Color{} } }, .width = width, .height = 1 });
 		cmd_buf.BindPipeline(pipeline);
 		cmd_buf.PushConstants(&index_buffer_index, sizeof(index_buffer_index));
 		cmd_buf.Draw(3, 1);

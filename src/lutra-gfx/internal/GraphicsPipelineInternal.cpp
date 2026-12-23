@@ -14,10 +14,14 @@ namespace lgx
 
 		layout = CreatePipelineLayout(dev, ctx.resource_table->GetLayout(), info.push_constant_size, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment);
 
-		const vk::Format color_attachment_format = convert_color_format(info.color_format);
+		std::vector<vk::Format> color_attachment_formats{};
+		for (const TextureFormat format : info.color_formats)
+		{
+			color_attachment_formats.push_back(convert_texture_format(format));
+		}
 		const vk::PipelineRenderingCreateInfo rendering_info{
-			.colorAttachmentCount = 1,
-			.pColorAttachmentFormats = &color_attachment_format,
+			.colorAttachmentCount = static_cast<u32>(color_attachment_formats.size()),
+			.pColorAttachmentFormats = color_attachment_formats.data(),
 			.depthAttachmentFormat = info.ds_info.depth_enabled ? convert_ds_format(info.ds_info.ds_format) : vk::Format::eUndefined
 		};
 
@@ -66,9 +70,10 @@ namespace lgx
 			.colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 		};
 
+		const std::vector<vk::PipelineColorBlendAttachmentState> blend_attachment_infos(info.color_formats.size(), blend_attachment_info);
 		const vk::PipelineColorBlendStateCreateInfo blend_info{
-			.attachmentCount = 1,
-			.pAttachments = &blend_attachment_info,
+			.attachmentCount = static_cast<u32>(blend_attachment_infos.size()),
+			.pAttachments = blend_attachment_infos.data(),
 		};
 
 		const vk::DynamicState dynamic_states[] = {

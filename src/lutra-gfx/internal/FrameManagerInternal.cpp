@@ -48,7 +48,7 @@ namespace lgx
 	void FrameManagerInternal::CreateSwapchain(GraphicsContextInternal& ctx, u32 width, u32 height)
 	{
 		/* The surface format was selected when the context was created, since pipelines depend on it. */
-		const vk::SurfaceFormatKHR surface_format{ convert_color_format(ctx.swapchain_color_format), vk::ColorSpaceKHR::eSrgbNonlinear };
+		const vk::SurfaceFormatKHR surface_format{ convert_texture_format(ctx.swapchain_color_format), vk::ColorSpaceKHR::eSrgbNonlinear };
 
 		auto surface_caps = VkCheck(ctx.physical_device.getSurfaceCapabilitiesKHR(*ctx.surface));
 

@@ -27,7 +27,7 @@ namespace lgx
 		internal = MakeInternal<GraphicsContextInternal>(app_name, window, requested_features);
 	}
 
-	ColorFormat GraphicsContext::SwapchainFormat() const
+	TextureFormat GraphicsContext::SwapchainFormat() const
 	{
 		return internal->swapchain_color_format;
 	}

@@ -1,6 +1,5 @@
 #pragma once
-#include "VulkanHPP.h"
-#include "GraphicsContextInternal.h"
+#include "MipmappedImage.h"
 
 namespace lgx
 {
@@ -8,18 +7,10 @@ namespace lgx
 	{
 	public:
 		RenderTargetInternal() {};
-		RenderTargetInternal(GraphicsContextInternal& ctx, u32 width, u32 height);
+		RenderTargetInternal(GraphicsContextInternal& ctx, u32 width, u32 height, TextureFormat format);
 		~RenderTargetInternal();
 
-		vk::Device dev{};
-
-		VMAImage vma_image{};
-		vk::Format format{};
-		u32 width{};
-		u32 height{};
-		vk::UniqueImageView view{};
-		ResourceSlot sampled_slot{};
-		ResourceSlot storage_slot{};
+		MipmappedImage image{};
 
 #ifdef USE_IMGUI
 		vk::UniqueSampler imgui_sampler{};

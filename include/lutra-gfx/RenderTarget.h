@@ -11,10 +11,11 @@ namespace lgx
 	{
 	public:
 		RenderTarget() = default;
-		RenderTarget(GraphicsContext& ctx, u32 width, u32 height);
+		RenderTarget(GraphicsContext& ctx, u32 width, u32 height, TextureFormat format = TextureFormat::RGBA8);
 
 		u32 Width() const;
 		u32 Height() const;
+		TextureFormat Format() const;
 
 		TextureView DefaultView() const;
 
@@ -22,7 +23,8 @@ namespace lgx
 		   render target once it is destroyed. */
 		u32 Index() const;
 
-		/* The index among the storage images of Bindless.hlsli, for compute shaders to write to it */
+		/* The index among the storage images of Bindless.hlsli, for compute shaders to write to it. The format has to
+		   support that on the GPU, see TextureDescription::storage. */
 		u32 StorageIndex() const;
 
 #ifdef USE_IMGUI

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <inttypes.h>
 #include <span>
+#include <vector>
 
 using u32 = uint32_t;
 using u64 = uint64_t;
@@ -30,17 +31,9 @@ namespace lgx
 		D32,
 	};
 
-	/* Color formats for render attachments. RenderTargets are always RGBA8, the swapchain format
-	   is platform dependent (see GraphicsContext::SwapchainFormat). */
-	enum class ColorFormat
-	{
-		RGBA8,
-		BGRA8,
-	};
-
-	/* Formats of the texels of a Texture or Texture3D. The Snorm and Unorm formats are read and written as floats
-	   in shaders, between -1 and 1 and between 0 and 1. RGBA8 is Unorm too. RGBA8Srgb is for colors, such as those of
-	   most images, which shaders then read as linear values. */
+	/* Formats of the texels of a Texture, Texture3D or RenderTarget. The Snorm and Unorm formats are read and written as floats
+	   in shaders, between -1 and 1 and between 0 and 1. RGBA8 and BGRA8 are Unorm too. RGBA8Srgb is for colors, such
+	   as those of most images, which shaders then read and write as linear values. */
 	enum class TextureFormat
 	{
 		R8Unorm,
@@ -49,6 +42,7 @@ namespace lgx
 		R32Float,
 		RG16Float,
 		RGBA8,
+		BGRA8,
 		RGBA8Srgb,
 		RGBA8Snorm,
 		RGBA16Float,
@@ -67,6 +61,7 @@ namespace lgx
 		case TextureFormat::R32Float: return 4;
 		case TextureFormat::RG16Float: return 4;
 		case TextureFormat::RGBA8: return 4;
+		case TextureFormat::BGRA8: return 4;
 		case TextureFormat::RGBA8Srgb: return 4;
 		case TextureFormat::RGBA8Snorm: return 4;
 		case TextureFormat::RGBA16Float: return 8;
@@ -140,8 +135,8 @@ namespace lgx
 
 		PrimitiveTopology topology{ PrimitiveTopology::TriangleList };
 
-		/* Format of the color attachment this pipeline renders to */
-		ColorFormat color_format{ ColorFormat::RGBA8 };
+		/* The formats of the color targets this pipeline renders to, in the order of RenderingDescription::color_targets */
+		std::vector<TextureFormat> color_formats{ TextureFormat::RGBA8 };
 
 		/* The size in bytes of the push constants of the shaders, which CommandBuffer::PushConstants sets.
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). Both shaders can read them. */

@@ -18,7 +18,7 @@ namespace lgx
 		pipeline_info.ps_name = "shaders/SpriteBatchShader.frag.spv";
 		pipeline_info.ds_info.depth_enabled = true;
 		pipeline_info.ds_info.ds_format = DepthStencilFormat::D32;
-		pipeline_info.color_format = ctx.SwapchainFormat();
+		pipeline_info.color_formats = { ctx.SwapchainFormat() };
 		pipeline_info.push_constant_size = sizeof(ShaderConstants);
 		pipeline = GraphicsPipeline(ctx, pipeline_info);
 	}
@@ -52,7 +52,12 @@ namespace lgx
 				.sprite_buffer = sprite_buffer.Index(),
 			};
 
-			cmd_buf.BeginRendering(frame_manager.GetCurrentTetureView(), ds_buffer.DefaultView(), frame_manager.FrameWidth(), frame_manager.FrameHeight(), true);
+			cmd_buf.BeginRendering({
+				.color_targets = { { .view = frame_manager.GetCurrentTetureView(), .clear_color = Color{} } },
+				.depth_target = { .view = ds_buffer.DefaultView(), .clear_depth = 0.0f },
+				.width = frame_manager.FrameWidth(),
+				.height = frame_manager.FrameHeight(),
+			});
 
 			cmd_buf.BindPipeline(pipeline);
 			cmd_buf.PushConstants(&constants, sizeof(constants));

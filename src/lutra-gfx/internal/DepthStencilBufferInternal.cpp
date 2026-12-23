@@ -20,7 +20,7 @@ namespace lgx
 			.arrayLayers = 1,
 			.samples = vk::SampleCountFlagBits::e1,
 			.tiling = vk::ImageTiling::eOptimal,
-			.usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+			.usage = vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eSampled,
 			.sharingMode = vk::SharingMode::eExclusive,
 			.initialLayout = vk::ImageLayout::eUndefined,
 		};
@@ -47,6 +47,7 @@ namespace lgx
 		};
 
 		view = VkCheck(ctx.device->createImageViewUnique(view_info));
+		sampled_slot = ctx.resource_table->AddSampledImage(*view);
 
 		/* Change layout */
 		CommandBufferInternal cmd_buf(ctx);

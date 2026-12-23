@@ -14,9 +14,12 @@ namespace lgx
 		TextureFormat format{};
 		u32 mip_count{};
 		bool storage{};
+		bool color_attachment{};
 	};
 
-	/* What Texture and Texture3D have in common: an image with its views and indices */
+	bool IsStorageSupported(GraphicsContextInternal& ctx, TextureFormat format);
+
+	/* What Texture, Texture3D and RenderTarget have in common: an image with its views and indices */
 	class MipmappedImage
 	{
 	public:

@@ -1,10 +1,10 @@
 #include <gtest/gtest.h>
-#include <lutra-gfx/Buffer.h>
 #include <lutra-gfx/CommandBuffer.h>
 #include <lutra-gfx/ComputePipeline.h>
 #include <lutra-gfx/GraphicsContext.h>
 #include <lutra-gfx/Image.h>
 #include <lutra-gfx/Texture.h>
+#include "TextureSampling.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -14,47 +14,6 @@ using namespace lgx;
 
 namespace
 {
-	/* The indices are those of the constants in Bindless.hlsli */
-	constexpr u32 linear_clamp = 0;
-	constexpr u32 point_clamp = 2;
-
-	ComputePipeline CreateComputePipeline(GraphicsContext& ctx, const std::string& shader, u32 push_constant_size)
-	{
-		const std::string path = std::string(TESTS_SHADER_DIR) + "/" + shader + ".cs.spv";
-		ComputePipelineInfo pipeline_info{};
-		pipeline_info.cs_name = path.c_str();
-		pipeline_info.push_constant_size = push_constant_size;
-		return ComputePipeline(ctx, pipeline_info);
-	}
-
-	/* The texture has to have been written by a transfer */
-	std::array<float, 4> SampleInTheMiddle(GraphicsContext& ctx, Texture& texture, u32 sampler_index, float mip)
-	{
-		Buffer results(ctx, sizeof(std::array<float, 4>), BufferType::StorageBuffer);
-		const struct
-		{
-			u32 texture_index;
-			u32 sampler_index;
-			u32 results;
-			float u;
-			float v;
-			float mip;
-		} constants{ texture.Index(), sampler_index, results.Index(), 0.5f, 0.5f, mip };
-		ComputePipeline pipeline = CreateComputePipeline(ctx, "TextureSample", sizeof(constants));
-
-		CommandBuffer cmd_buf(ctx);
-		cmd_buf.Barrier(texture, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
-		cmd_buf.BindPipeline(pipeline);
-		cmd_buf.PushConstants(&constants, sizeof(constants));
-		cmd_buf.Dispatch(1, 1, 1);
-		cmd_buf.Barrier(results, ResourceUsage::ComputeWrite, ResourceUsage::TransferSrc);
-		SubmitAndWait(ctx, cmd_buf);
-
-		std::array<float, 4> color{};
-		Download(ctx, results, color.data(), sizeof(color));
-		return color;
-	}
-
 	template <typename Texel>
 	Texture CreateSingleTexelTexture(GraphicsContext& ctx, TextureFormat format, const Texel& texel)
 	{
@@ -132,6 +91,7 @@ static std::string FormatName(const testing::TestParamInfo<TextureFormat>& test)
 	case TextureFormat::R32Float: return "R32Float";
 	case TextureFormat::RG16Float: return "RG16Float";
 	case TextureFormat::RGBA8: return "RGBA8";
+	case TextureFormat::BGRA8: return "BGRA8";
 	case TextureFormat::RGBA8Srgb: return "RGBA8Srgb";
 	case TextureFormat::RGBA8Snorm: return "RGBA8Snorm";
 	case TextureFormat::RGBA16Float: return "RGBA16Float";
@@ -142,7 +102,7 @@ static std::string FormatName(const testing::TestParamInfo<TextureFormat>& test)
 
 INSTANTIATE_TEST_SUITE_P(Texture, TextureOfFormat, testing::Values(
 	TextureFormat::R8Unorm, TextureFormat::R8Snorm, TextureFormat::R16Float, TextureFormat::R32Float, TextureFormat::RG16Float,
-	TextureFormat::RGBA8, TextureFormat::RGBA8Srgb, TextureFormat::RGBA8Snorm, TextureFormat::RGBA16Float, TextureFormat::RGBA32Float),
+	TextureFormat::RGBA8, TextureFormat::BGRA8, TextureFormat::RGBA8Srgb, TextureFormat::RGBA8Snorm, TextureFormat::RGBA16Float, TextureFormat::RGBA32Float),
 	FormatName);
 
 TEST(Texture, ComputeStorageWrite_ToOneMip_LeavesTheOthersAlone)
@@ -185,7 +145,7 @@ TEST(TextureDeathTest, StorageOfAFormatThatCanNotBeWritten_ReportsTheFormat)
 	GraphicsContext ctx("Test context");
 	const TextureDescription description{ .width = 1, .height = 1, .format = TextureFormat::RGBA8Srgb, .storage = true };
 
-	EXPECT_DEATH(Texture(ctx, description), "The GPU does not support textures with the format R8G8B8A8Srgb and storage");
+	EXPECT_DEATH(Texture(ctx, description), "The GPU does not support compute shaders that write to textures with the format R8G8B8A8Srgb");
 }
 
 TEST(Texture, Sampling_OfAnSrgbTexture_GivesLinearColorsAndTheSameAlpha)
@@ -193,7 +153,7 @@ TEST(Texture, Sampling_OfAnSrgbTexture_GivesLinearColorsAndTheSameAlpha)
 	GraphicsContext ctx("Test context");
 	Texture texture = CreateSingleTexelTexture(ctx, TextureFormat::RGBA8Srgb, std::array<uint8_t, 4>{ 0, 128, 255, 128 });
 
-	const std::array<float, 4> color = SampleInTheMiddle(ctx, texture, point_clamp, 0.0f);
+	const std::array<float, 4> color = SampleInTheMiddle(ctx, texture, ResourceUsage::TransferDst, point_clamp, 0.0f);
 
 	constexpr float tolerance = 0.005f;
 	EXPECT_NEAR(color[0], 0.0f, tolerance);
@@ -207,7 +167,7 @@ TEST(Texture, Sampling_OfASnormTexture_GivesNegativeValues)
 	GraphicsContext ctx("Test context");
 	Texture texture = CreateSingleTexelTexture(ctx, TextureFormat::RGBA8Snorm, std::array<int8_t, 4>{ -127, 0, 127, -64 });
 
-	const std::array<float, 4> color = SampleInTheMiddle(ctx, texture, point_clamp, 0.0f);
+	const std::array<float, 4> color = SampleInTheMiddle(ctx, texture, ResourceUsage::TransferDst, point_clamp, 0.0f);
 
 	constexpr float tolerance = 0.005f;
 	EXPECT_NEAR(color[0], -1.0f, tolerance);
@@ -227,8 +187,8 @@ TEST(Texture, Sampling_BetweenTwoMips_OnlyBlendsWithTheLinearSampler)
 	cmd_buf.ScheduleUpload(second_mip.data(), texture, 1);
 	SubmitAndWait(ctx, cmd_buf);
 
-	const float linear = SampleInTheMiddle(ctx, texture, linear_clamp, 0.25f)[0];
-	const float point = SampleInTheMiddle(ctx, texture, point_clamp, 0.25f)[0];
+	const float linear = SampleInTheMiddle(ctx, texture, ResourceUsage::TransferDst, linear_clamp, 0.25f)[0];
+	const float point = SampleInTheMiddle(ctx, texture, ResourceUsage::TransferDst, point_clamp, 0.25f)[0];
 
 	EXPECT_NEAR(linear, 0.25f, 0.01f);
 	EXPECT_EQ(point, 0.0f);

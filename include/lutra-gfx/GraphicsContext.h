@@ -19,10 +19,10 @@ namespace lgx
 
 		void WaitIdle();
 
-		/* Format of the swapchain images, to be used as GraphicsPipelineInfo::color_format for
+		/* Format of the swapchain images, to be used in GraphicsPipelineInfo::color_formats for
 		   pipelines rendering to the FrameManager's texture. Only valid for a context created
 		   with a window. */
-		ColorFormat SwapchainFormat() const;
+		TextureFormat SwapchainFormat() const;
 
 		/* The optional features that were requested and are supported, and therefore enabled */
 		const GraphicsFeatures& EnabledFeatures() const;

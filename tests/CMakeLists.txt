@@ -7,7 +7,7 @@ FetchContent_Declare(GTest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(GTest)
 
-add_executable(tests tests.cpp bindless_tests.cpp texture_tests.cpp vma_wrapper_tests.cpp device_selection_tests.cpp)
+add_executable(tests tests.cpp bindless_tests.cpp texture_tests.cpp rendering_tests.cpp vma_wrapper_tests.cpp device_selection_tests.cpp)
 target_compile_features(tests PRIVATE cxx_std_20)
 target_include_directories(tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src/lutra-gfx)
 target_link_libraries(tests lutra-gfx Vulkan-Headers volk_headers GPUOpen::VulkanMemoryAllocator GTest::gtest)
@@ -26,5 +26,7 @@ foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessDownsample BindlessSam
     lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
 endforeach()
 lutra_gfx_compile_shader(${SHADER_DIR}/PushConstants.hlsl cs ${SHADER_DIR}/PushConstants.cs.h)
-lutra_gfx_compile_shader(${SHADER_DIR}/BindlessDraw.hlsl vs ${SHADER_DIR}/BindlessDraw.vs.spv)
-lutra_gfx_compile_shader(${SHADER_DIR}/BindlessDraw.hlsl ps ${SHADER_DIR}/BindlessDraw.ps.spv)
+foreach(GRAPHICS_SHADER BindlessDraw FillTargets)
+    lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl vs ${SHADER_DIR}/${GRAPHICS_SHADER}.vs.spv)
+    lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl ps ${SHADER_DIR}/${GRAPHICS_SHADER}.ps.spv)
+endforeach()
