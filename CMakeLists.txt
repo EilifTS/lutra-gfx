@@ -154,9 +154,7 @@ if(APPLE)
 target_compile_definitions(lutra-gfx PRIVATE ENABLE_PORTABILITY=1)
 endif()
 
-if (LUTRA_GFX_BUILD_SAMPLES OR LUTRA_GFX_BUILD_TESTS)
-    include(cmake/CompileShaders.cmake)
-endif()
+include(cmake/CompileShaders.cmake)
 
 # Samples
 if (LUTRA_GFX_BUILD_SAMPLES)

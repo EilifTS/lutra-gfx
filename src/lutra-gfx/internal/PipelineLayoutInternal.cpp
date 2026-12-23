@@ -6,33 +6,48 @@
 
 namespace lgx
 {
-	static std::vector<uint32_t> load_spirv_data(const char* path)
+	/* Vulkan takes words, which bytes from a file or an array are not always aligned to */
+	static std::vector<uint32_t> convert_to_spirv_words(const void* bytes, size_t size, const char* shader_name)
 	{
-		const std::optional<std::vector<char>> file_data = ReadFile(path);
-		if (!file_data)
+		std::vector<uint32_t> words(size / sizeof(uint32_t));
+		std::memcpy(words.data(), bytes, words.size() * sizeof(uint32_t));
+
+		constexpr uint32_t spirv_magic_number = 0x07230203;
+		const bool is_whole_words = size % sizeof(uint32_t) == 0;
+		if (!is_whole_words || words.empty() || words[0] != spirv_magic_number)
+		{
+			FatalError(std::string("The shader is not valid SPIR-V: ") + shader_name);
+		}
+
+		return words;
+	}
+
+	static std::vector<uint32_t> load_spirv_words(const char* path, ShaderCode code)
+	{
+		if (!code.empty())
+		{
+			return convert_to_spirv_words(code.data(), code.size(), "the code in memory");
+		}
+
+		if (path == nullptr)
+		{
+			FatalError("A pipeline has a shader with neither a path nor code");
+		}
+
+		const std::optional<std::vector<char>> file_bytes = ReadFile(path);
+		if (!file_bytes)
 		{
 			FatalError(std::string("Could not read the shader ") + path);
 		}
-
-		std::vector<uint32_t> data(file_data->size() / sizeof(uint32_t));
-		std::memcpy(data.data(), file_data->data(), data.size() * sizeof(uint32_t));
-
-		constexpr uint32_t spirv_magic_number = 0x07230203;
-		const bool is_whole_words = file_data->size() % sizeof(uint32_t) == 0;
-		if (!is_whole_words || data.empty() || data[0] != spirv_magic_number)
-		{
-			FatalError(std::string("The shader is not valid SPIR-V: ") + path);
-		}
-
-		return data;
+		return convert_to_spirv_words(file_bytes->data(), file_bytes->size(), path);
 	}
 
-	vk::UniqueShaderModule CreateShaderModule(vk::Device dev, const char* path)
+	vk::UniqueShaderModule CreateShaderModule(vk::Device dev, const char* path, ShaderCode code)
 	{
-		const std::vector<uint32_t> data = load_spirv_data(path);
+		const std::vector<uint32_t> words = load_spirv_words(path, code);
 		const vk::ShaderModuleCreateInfo module_info{
-			.codeSize = data.size() * 4,
-			.pCode = data.data(),
+			.codeSize = words.size() * sizeof(uint32_t),
+			.pCode = words.data(),
 		};
 		return VkCheck(dev.createShaderModuleUnique(module_info));
 	}
