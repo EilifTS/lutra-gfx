@@ -7,9 +7,9 @@ namespace lgx
 {
 	template struct InternalDeleter<Texture3DInternal>;
 
-	Texture3D::Texture3D(GraphicsContext& ctx, const Texture3DInfo& info)
+	Texture3D::Texture3D(GraphicsContext& ctx, const Texture3DDescription& description)
 	{
-		internal = MakeInternal<Texture3DInternal>(*ctx.internal, info);
+		internal = MakeInternal<Texture3DInternal>(*ctx.internal, description);
 	}
 
 	u32 Texture3D::Width() const { return internal->image.extent.width; }

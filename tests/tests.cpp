@@ -378,13 +378,13 @@ TEST(Texture3D, UploadDownloadRoundTrip_EveryMip)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	lgx::Texture3DInfo info{};
-	info.width = 8;
-	info.height = 4;
-	info.depth = 2;
-	info.format = lgx::TextureFormat::RGBA8;
-	info.mip_count = lgx::CalculateMipCount(info.width, info.height, info.depth);
-	lgx::Texture3D texture(ctx, info);
+	lgx::Texture3DDescription description{};
+	description.width = 8;
+	description.height = 4;
+	description.depth = 2;
+	description.format = lgx::TextureFormat::RGBA8;
+	description.mip_count = lgx::CalculateMipCount(description.width, description.height, description.depth);
+	lgx::Texture3D texture(ctx, description);
 	EXPECT_EQ(texture.Width(), 8u);
 	EXPECT_EQ(texture.Height(), 4u);
 	EXPECT_EQ(texture.Depth(), 2u);
@@ -394,7 +394,7 @@ TEST(Texture3D, UploadDownloadRoundTrip_EveryMip)
 	lgx::CommandBuffer cmd_buf(ctx);
 	for (uint32_t mip = 0; mip < texture.MipCount(); mip++)
 	{
-		const uint32_t texel_count = lgx::CalculateMipSize(info.width, mip) * lgx::CalculateMipSize(info.height, mip) * lgx::CalculateMipSize(info.depth, mip);
+		const uint32_t texel_count = lgx::CalculateMipSize(description.width, mip) * lgx::CalculateMipSize(description.height, mip) * lgx::CalculateMipSize(description.depth, mip);
 		std::vector<uint8_t> data(texel_count * 4);
 		for (size_t i = 0; i < data.size(); i++)
 		{
@@ -417,14 +417,14 @@ TEST(Texture3D, ComputeStorageWrite_ToOneMip_LeavesTheOthersAlone)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	lgx::Texture3DInfo info{};
-	info.width = 8;
-	info.height = 4;
-	info.depth = 4;
-	info.format = lgx::TextureFormat::R32Float;
-	info.mip_count = lgx::CalculateMipCount(info.width, info.height, info.depth);
-	info.storage = true;
-	lgx::Texture3D texture(ctx, info);
+	lgx::Texture3DDescription description{};
+	description.width = 8;
+	description.height = 4;
+	description.depth = 4;
+	description.format = lgx::TextureFormat::R32Float;
+	description.mip_count = lgx::CalculateMipCount(description.width, description.height, description.depth);
+	description.storage = true;
+	lgx::Texture3D texture(ctx, description);
 
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/Texture3DFill.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
@@ -499,12 +499,12 @@ TEST(Texture3D, Sampling_InterpolatesBetweenTexelsAndClampsAtTheEdge)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	lgx::Texture3DInfo info{};
-	info.width = 2;
-	info.height = 2;
-	info.depth = 2;
-	info.format = lgx::TextureFormat::R8Snorm;
-	lgx::Texture3D texture(ctx, info);
+	lgx::Texture3DDescription description{};
+	description.width = 2;
+	description.height = 2;
+	description.depth = 2;
+	description.format = lgx::TextureFormat::R8Snorm;
+	lgx::Texture3D texture(ctx, description);
 
 	/* The texel at (x, y, z) is 16 * (x + 2 y + 4 z) */
 	std::vector<int8_t> texels(8);
@@ -539,19 +539,19 @@ TEST(Texture3D, Sampling_PicksTheMipOfTheLevel)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	lgx::Texture3DInfo info{};
-	info.width = 4;
-	info.height = 4;
-	info.depth = 4;
-	info.format = lgx::TextureFormat::R8Snorm;
-	info.mip_count = 3;
-	lgx::Texture3D texture(ctx, info);
+	lgx::Texture3DDescription description{};
+	description.width = 4;
+	description.height = 4;
+	description.depth = 4;
+	description.format = lgx::TextureFormat::R8Snorm;
+	description.mip_count = 3;
+	lgx::Texture3D texture(ctx, description);
 
 	lgx::CommandBuffer upload_cmd_buf(ctx);
 	std::vector<std::vector<int8_t>> mips;
-	for (uint32_t mip = 0; mip < info.mip_count; mip++)
+	for (uint32_t mip = 0; mip < description.mip_count; mip++)
 	{
-		const uint32_t side = lgx::CalculateMipSize(info.width, mip);
+		const uint32_t side = lgx::CalculateMipSize(description.width, mip);
 		mips.emplace_back(side * side * side, static_cast<int8_t>((mip + 1) * 20));
 		upload_cmd_buf.ScheduleUpload(mips.back().data(), texture, mip);
 	}
@@ -573,13 +573,13 @@ TEST(Texture3D, SnormStorageWrite_ThenSample_ReadsWhatTheShaderWrote)
 {
 	lgx::GraphicsContext ctx("Test context");
 
-	lgx::Texture3DInfo info{};
-	info.width = 4;
-	info.height = 4;
-	info.depth = 4;
-	info.format = lgx::TextureFormat::R8Snorm;
-	info.storage = true;
-	lgx::Texture3D texture(ctx, info);
+	lgx::Texture3DDescription description{};
+	description.width = 4;
+	description.height = 4;
+	description.depth = 4;
+	description.format = lgx::TextureFormat::R8Snorm;
+	description.storage = true;
+	lgx::Texture3D texture(ctx, description);
 
 	const std::string cs_path = std::string(TESTS_SHADER_DIR) + "/Texture3DFillSnorm.cs.spv";
 	lgx::ComputePipelineInfo pipeline_info{};
