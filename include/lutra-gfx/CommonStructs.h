@@ -46,6 +46,15 @@ namespace lgx
 		PremultipliedAlpha,
 	};
 
+	/* What a pipeline draws, compared to the depth that is already in the target */
+	enum class DepthTest
+	{
+		NearerOrEqual,
+
+		/* For what is only of interest behind something else, such as the far side of a volume that can have something in it */
+		FurtherOrEqual,
+	};
+
 	enum class DepthStencilFormat
 	{
 		D32,
@@ -126,6 +135,9 @@ namespace lgx
 	{
 		ColorAttachment,
 		DepthAttachment,
+
+		/* A depth target with DepthTarget::is_read_only, which shaders can read as well */
+		DepthRead,
 		IndexRead,
 		IndirectRead,
 		ShaderRead,
@@ -167,6 +179,7 @@ namespace lgx
 		{
 			bool depth_enabled{ false };
 			DepthStencilFormat ds_format{};
+			DepthTest depth_test{ DepthTest::NearerOrEqual };
 
 			/* Turn it off for something transparent, which is hidden by what is in front of it but hides nothing itself */
 			bool depth_write_enabled{ true };

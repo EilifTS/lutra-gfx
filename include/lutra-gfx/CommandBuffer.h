@@ -38,8 +38,12 @@ namespace lgx
 	{
 		TextureView view{};
 
-		/* Like ColorTarget::clear_color. Pipelines keep what has the greatest depth, so 0 is the furthest away. */
+		/* Like ColorTarget::clear_color. The greatest depth is the nearest, so 0 is the furthest away. */
 		std::optional<float> clear_depth{};
+
+		/* Keeps the depth as it is, so that shaders can read it while pipelines test it. The pipelines have to turn off
+		   DSInfo::depth_write_enabled, and the depth can not be cleared. */
+		bool is_read_only{ false };
 	};
 
 	struct RenderingDescription

@@ -37,18 +37,24 @@ namespace lgx
 
 	static ResourceUsageInfo GetResourceUsageInfo(ResourceUsage usage)
 	{
+		constexpr vk::PipelineStageFlags shader_stages = vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader;
 		switch (usage)
 		{
 		case ResourceUsage::ColorAttachment:
 			return { vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite };
 		case ResourceUsage::DepthAttachment:
 			return { vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests, vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eDepthStencilAttachmentWrite };
+		case ResourceUsage::DepthRead:
+			return {
+				vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests | shader_stages,
+				vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eShaderRead,
+			};
 		case ResourceUsage::IndexRead:
 			return { vk::PipelineStageFlagBits::eVertexInput, vk::AccessFlagBits::eIndexRead };
 		case ResourceUsage::IndirectRead:
 			return { vk::PipelineStageFlagBits::eDrawIndirect, vk::AccessFlagBits::eIndirectCommandRead };
 		case ResourceUsage::ShaderRead:
-			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderRead };
+			return { shader_stages, vk::AccessFlagBits::eShaderRead };
 		case ResourceUsage::ComputeWrite:
 			return { vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderWrite };
 		case ResourceUsage::ComputeReadWrite:
@@ -115,11 +121,15 @@ namespace lgx
 
 	static vk::RenderingAttachmentInfo describe_depth_attachment(const DepthTarget& target)
 	{
+		assert(!target.is_read_only || !target.clear_depth);
+
+		/* Storing counts as a write, even if the content is the same */
+		const vk::AttachmentStoreOp store_op = target.is_read_only ? vk::AttachmentStoreOp::eNone : vk::AttachmentStoreOp::eStore;
 		return {
 			.imageView = to_vk_view(target.view),
 			.imageLayout = vk::ImageLayout::eGeneral,
 			.loadOp = target.clear_depth ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
-			.storeOp = vk::AttachmentStoreOp::eStore,
+			.storeOp = store_op,
 			.clearValue = { .depthStencil = { .depth = target.clear_depth.value_or(0.0f) } },
 		};
 	}

@@ -185,6 +185,53 @@ TEST(Rendering, WithoutColorTargets_ClearsTheDepth)
 	EXPECT_EQ(ReadDepth(ctx, depth_buffer), 0.25f);
 }
 
+TEST(Rendering, ReadOnlyDepth_IsTestedAndReadByShadersAtTheSameTime)
+{
+	struct Constants
+	{
+		float depth{};
+		u32 depth_texture{};
+	};
+	GraphicsContext ctx("Test context");
+	RenderTarget render_target(ctx, 4, 4, TextureFormat::RGBA16Float);
+	DepthStencilBuffer depth_buffer(ctx, 4, 4, DepthStencilFormat::D32);
+	GraphicsPipeline pipeline = CreateGraphicsPipeline(ctx, "DepthToColor", {
+		.ds_info = { .depth_enabled = true, .depth_write_enabled = false },
+		.blend_mode = BlendMode::PremultipliedAlpha,
+		.color_formats = { TextureFormat::RGBA16Float },
+		.push_constant_size = sizeof(Constants),
+	});
+
+	CommandBuffer cmd_buf(ctx);
+	cmd_buf.BeginRendering({
+		.depth_target = { .view = depth_buffer.DefaultView(), .clear_depth = 0.25f },
+		.width = 4,
+		.height = 4,
+	});
+	cmd_buf.EndRendering();
+	cmd_buf.Barrier(depth_buffer, ResourceUsage::DepthAttachment, ResourceUsage::DepthRead);
+	cmd_buf.BeginRendering({
+		.color_targets = { { .view = render_target.DefaultView(), .clear_color = Color{} } },
+		.depth_target = { .view = depth_buffer.DefaultView(), .is_read_only = true },
+		.width = 4,
+		.height = 4,
+	});
+	cmd_buf.BindPipeline(pipeline);
+	for (const float depth : { 0.5f, 0.125f })
+	{
+		const Constants constants{ .depth = depth, .depth_texture = depth_buffer.Index() };
+		cmd_buf.PushConstants(&constants, sizeof(constants));
+		cmd_buf.Draw(3, 1);
+	}
+	cmd_buf.EndRendering();
+	cmd_buf.Barrier(depth_buffer, ResourceUsage::DepthRead, ResourceUsage::DepthAttachment);
+	SubmitAndWait(ctx, cmd_buf);
+
+	/* Only the nearest of the two is drawn, and adds the depth once */
+	ExpectColor(ReadColor(ctx, render_target), { 0.25f, 0.0f, 0.0f, 1.0f });
+	EXPECT_EQ(ReadDepth(ctx, depth_buffer), 0.25f);
+}
+
 namespace
 {
 	/* Covers the whole target, with vertices that go clockwise on the screen by default */
@@ -331,6 +378,32 @@ TEST(Pipeline, DepthWriteDisabled_IsStillHiddenByWhatIsInFront)
 	});
 
 	ExpectColor(pixel.color, red_pixel);
+}
+
+TEST(Pipeline, DepthTestFurtherOrEqual_DrawsWhatIsBehind)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, {
+		{ {}, { .color = red, .depth = 0.75f } },
+		{ { .ds_info = { .depth_test = DepthTest::FurtherOrEqual } }, { .color = { 0.0f, 0.0f, 1.0f, 1.0f }, .depth = 0.5f } },
+	});
+
+	ExpectColor(pixel.color, blue_pixel);
+	EXPECT_EQ(pixel.depth, 0.5f);
+}
+
+TEST(Pipeline, DepthTestFurtherOrEqual_SkipsWhatIsInFront)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, {
+		{ {}, { .color = red, .depth = 0.5f } },
+		{ { .ds_info = { .depth_test = DepthTest::FurtherOrEqual } }, { .color = { 0.0f, 0.0f, 1.0f, 1.0f }, .depth = 0.75f } },
+	});
+
+	ExpectColor(pixel.color, red_pixel);
+	EXPECT_EQ(pixel.depth, 0.5f);
 }
 
 TEST(Pipeline, WithoutDepthClamp_SkipsWhatIsNearerThanTheNearestDepth)
