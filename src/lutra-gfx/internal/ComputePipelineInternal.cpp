@@ -7,7 +7,7 @@ namespace lgx
 	{
 		const vk::Device dev = *ctx.device;
 		push_constant_size = info.push_constant_size;
-		cs_module = CreateShaderModule(dev, info.cs_name);
+		cs_module = CreateShaderModule(dev, info.cs_name, info.cs_code);
 
 		layout = CreatePipelineLayout(dev, ctx.resource_table->GetLayout(), info.push_constant_size, vk::ShaderStageFlagBits::eCompute);
 

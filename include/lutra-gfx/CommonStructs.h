@@ -1,5 +1,6 @@
 #pragma once
 #include <inttypes.h>
+#include <span>
 
 using u32 = uint32_t;
 using u64 = uint64_t;
@@ -87,10 +88,18 @@ namespace lgx
 		TransferDst,
 	};
 
+	/* The SPIR-V of a compiled shader, which only has to stay in memory until the pipeline is created */
+	using ShaderCode = std::span<const unsigned char>;
+
 	struct GraphicsPipelineInfo
 	{
+		/* The paths of the compiled shaders */
 		const char* vs_name{};
 		const char* ps_name{};
+
+		/* Used instead of the path of the same shader when set, for shaders that are built into the program */
+		ShaderCode vs_code{};
+		ShaderCode ps_code{};
 
 		struct DSInfo
 		{
@@ -111,7 +120,11 @@ namespace lgx
 
 	struct ComputePipelineInfo
 	{
+		/* The path of the compiled shader */
 		const char* cs_name{};
+
+		/* Used instead of the path when set, for a shader that is built into the program */
+		ShaderCode cs_code{};
 
 		/* The size in bytes of the push constants of the shader, which CommandBuffer::PushConstants sets.
 		   A multiple of four, at most GraphicsContext::MaxPushConstantsSize(). */

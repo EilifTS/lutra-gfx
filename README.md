@@ -48,7 +48,27 @@ dispatch has to be wrapped in `NonUniformResourceIndex`.
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
 `VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
 
-## Compiling the shaders
+## Compiling your own shaders
+When DXC is installed, projects that use LutraGFX can compile their shaders with its CMake function:
+
+```cmake
+lutra_gfx_compile_shader(shaders/Blur.hlsl cs shaders/Blur.cs.spv)
+lutra_gfx_compile_shader(shaders/Blur.hlsl cs shaders/Blur.cs.h)
+```
+
+Both run when you build the target `compile-shaders`, and compile the function `CS` of the file. The first makes a file
+that the program loads, so it has to be next to the program when it runs. The second makes a header that builds the shader
+into the program, which suits a library:
+
+```cpp
+#include "shaders/Blur.cs.h"
+
+pipeline_info.cs_code = Blur_cs;
+```
+
+Extra arguments are passed on to DXC, such as `-fvk-invert-y` for vertex shaders that were written for Direct3D.
+
+## Compiling the shaders of LutraGFX
 The compiled shaders of the samples and tests are committed, so you only need DXC to change them. If it is not in the
 path or the Vulkan SDK, configure with `-DLUTRA_GFX_DXC=<path to dxc>`. Then compile all of them with:
 

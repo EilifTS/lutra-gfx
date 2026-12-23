@@ -10,6 +10,7 @@
 #include <lutra-gfx/GraphicsPipeline.h>
 #include <lutra-gfx/DepthStencilBuffer.h>
 #include <lutra-gfx/FrameManager.h>
+#include "shaders/PushConstants.cs.h"
 #include <vector>
 #include <cstdint>
 #include <filesystem>
@@ -345,6 +346,23 @@ TEST(ShaderDeathTest, FileThatIsNotSpirv_ReportsThePath)
 	pipeline_info.cs_name = hlsl_path.c_str();
 
 	EXPECT_DEATH(lgx::ComputePipeline(ctx, pipeline_info), "The shader is not valid SPIR-V: .*PushConstants.hlsl");
+}
+
+TEST(ShaderDeathTest, CodeThatIsNotSpirv_IsReported)
+{
+	lgx::GraphicsContext ctx("Test context");
+	const unsigned char not_spirv[8] = {};
+	lgx::ComputePipelineInfo pipeline_info{};
+	pipeline_info.cs_code = not_spirv;
+
+	EXPECT_DEATH(lgx::ComputePipeline(ctx, pipeline_info), "The shader is not valid SPIR-V: the code in memory");
+}
+
+TEST(ShaderDeathTest, NeitherPathNorCode_IsReported)
+{
+	lgx::GraphicsContext ctx("Test context");
+
+	EXPECT_DEATH(lgx::ComputePipeline(ctx, lgx::ComputePipelineInfo{}), "neither a path nor code");
 }
 
 TEST(Texture3D, MipHelpers_CountDownToASingleTexel)
@@ -717,6 +735,26 @@ TEST(Buffer, PushConstants_ChangeBetweenDispatches)
 	lgx::SubmitAndWait(ctx, cmd_buf);
 
 	EXPECT_EQ(DownloadWords(ctx, results, 4), (std::vector<uint32_t>{ 20, 0, 0, 42 }));
+}
+
+TEST(Shader, CodeInMemory_RunsLikeAFile)
+{
+	lgx::GraphicsContext ctx("Test context");
+	lgx::Buffer results = CreateWordBuffer(ctx, { 0, 0 });
+	lgx::ComputePipelineInfo pipeline_info{};
+	pipeline_info.cs_code = PushConstants_cs;
+	const uint32_t constants[3] = { 1, 21, results.Index() };
+	pipeline_info.push_constant_size = sizeof(constants);
+	lgx::ComputePipeline pipeline(ctx, pipeline_info);
+
+	lgx::CommandBuffer cmd_buf(ctx);
+	cmd_buf.BindPipeline(pipeline);
+	cmd_buf.PushConstants(constants, sizeof(constants));
+	cmd_buf.Dispatch(1, 1, 1);
+	cmd_buf.Barrier(results, lgx::ResourceUsage::ComputeWrite, lgx::ResourceUsage::TransferSrc);
+	lgx::SubmitAndWait(ctx, cmd_buf);
+
+	EXPECT_EQ(DownloadWords(ctx, results, 2), (std::vector<uint32_t>{ 0, 42 }));
 }
 
 int main(int argc, char** argv)
