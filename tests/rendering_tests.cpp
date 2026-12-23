@@ -333,6 +333,35 @@ TEST(Pipeline, DepthWriteDisabled_IsStillHiddenByWhatIsInFront)
 	ExpectColor(pixel.color, red_pixel);
 }
 
+TEST(Pipeline, WithoutDepthClamp_SkipsWhatIsNearerThanTheNearestDepth)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { {}, { .color = red, .depth = 1.5f } } });
+
+	ExpectColor(pixel.color, green_pixel);
+}
+
+TEST(Pipeline, DepthClampEnabled_DrawsWhatIsTooNearAtTheNearestDepth)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .ds_info = { .depth_clamp_enabled = true } }, { .color = red, .depth = 1.5f } } });
+
+	ExpectColor(pixel.color, red_pixel);
+	EXPECT_EQ(pixel.depth, 1.0f);
+}
+
+TEST(Pipeline, DepthClampEnabled_DrawsWhatIsTooFarAwayAtTheFurthestDepth)
+{
+	GraphicsContext ctx("Test context");
+
+	const RenderedPixel pixel = DrawTriangles(ctx, { { { .ds_info = { .depth_clamp_enabled = true } }, { .color = red, .depth = -0.5f } } });
+
+	ExpectColor(pixel.color, red_pixel);
+	EXPECT_EQ(pixel.depth, 0.0f);
+}
+
 namespace
 {
 	constexpr u32 column_count = 4;

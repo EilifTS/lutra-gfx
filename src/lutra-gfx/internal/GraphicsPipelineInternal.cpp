@@ -51,6 +51,7 @@ namespace lgx
 		};
 
 		const vk::PipelineRasterizationStateCreateInfo raster_info{
+			.depthClampEnable = info.ds_info.depth_clamp_enabled,
 			.cullMode = info.cull_back_faces ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone,
 			.frontFace = vk::FrontFace::eClockwise,
 			.lineWidth = 1.0f,

@@ -170,6 +170,10 @@ namespace lgx
 
 			/* Turn it off for something transparent, which is hidden by what is in front of it but hides nothing itself */
 			bool depth_write_enabled{ true };
+
+			/* Draws what is outside of the depths from 0 to 1 too, as if it was at the nearest of them. For shadow maps,
+			   where something can cast a shadow from behind what the map covers. */
+			bool depth_clamp_enabled{ false };
 		};
 		DSInfo ds_info{};
 

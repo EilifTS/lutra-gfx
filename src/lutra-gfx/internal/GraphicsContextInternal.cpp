@@ -211,8 +211,8 @@ namespace lgx
 		return nullptr;
 	}
 
-	/* Returns null if the device supports everything that DrawIndexedIndirect needs */
-	static const char* find_missing_indirect_draw_support(vk::PhysicalDevice pd)
+	/* Returns null if the device supports everything that DrawIndexedIndirect and the pipelines need */
+	static const char* find_missing_drawing_support(vk::PhysicalDevice pd)
 	{
 		const vk::PhysicalDeviceFeatures features = pd.getFeatures2().features;
 		if (!features.multiDrawIndirect)
@@ -222,6 +222,10 @@ namespace lgx
 		if (!features.drawIndirectFirstInstance)
 		{
 			return "drawIndirectFirstInstance";
+		}
+		if (!features.depthClamp)
+		{
+			return "depthClamp";
 		}
 		return nullptr;
 	}
@@ -271,7 +275,7 @@ namespace lgx
 			const char* missing_support = FindMissingResourceTableSupport(pd);
 			if (missing_support == nullptr)
 			{
-				missing_support = find_missing_indirect_draw_support(pd);
+				missing_support = find_missing_drawing_support(pd);
 			}
 			if (missing_support != nullptr)
 			{
@@ -344,6 +348,7 @@ namespace lgx
 			.features = {
 				.multiDrawIndirect = true,
 				.drawIndirectFirstInstance = true,
+				.depthClamp = true,
 				.samplerAnisotropy = supported_core_features.samplerAnisotropy,
 				.shaderStorageImageExtendedFormats = supported_core_features.shaderStorageImageExtendedFormats,
 			},
