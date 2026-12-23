@@ -2,8 +2,11 @@
 #include <lutra-gfx/CommandBuffer.h>
 #include <lutra-gfx/ComputePipeline.h>
 #include <lutra-gfx/GraphicsContext.h>
+#include <lutra-gfx/GraphicsPipeline.h>
 #include <lutra-gfx/Image.h>
+#include <lutra-gfx/RenderTarget.h>
 #include <lutra-gfx/Texture.h>
+#include "internal/GraphicsContextInternal.h"
 #include "TextureSampling.h"
 #include <array>
 #include <cstdint>
@@ -235,4 +238,54 @@ TEST(Texture, GenerateMips_OfAnSrgbTexture_AveragesTheLight)
 	EXPECT_NEAR(average[1], 188, rounding);
 	EXPECT_NEAR(average[2], 188, rounding);
 	EXPECT_NEAR(average[3], 128, rounding);
+}
+
+TEST(Texture, SampledAtALowAngle_WithALinearSampler_StaysSharp)
+{
+	GraphicsContext ctx("Test context");
+	if (!ctx.internal->physical_device.getFeatures().samplerAnisotropy)
+	{
+		GTEST_SKIP() << "The device does not support anisotropic filtering";
+	}
+
+	/* The first mip is white and the others are black. A pixel that covers eight texels in one direction and one in the
+	   other takes the fourth mip without anisotropic filtering. */
+	constexpr u32 size = 64;
+	Texture texture(ctx, { .width = size, .height = size, .mip_count = CalculateMipCount(size, size) });
+	const std::vector<uint8_t> white(4 * size * size, 255);
+	const std::vector<uint8_t> black(4 * size * size, 0);
+	CommandBuffer upload_cmd_buf(ctx);
+	for (u32 mip = 0; mip < texture.MipCount(); mip++)
+	{
+		upload_cmd_buf.ScheduleUpload(mip == 0 ? white.data() : black.data(), texture, mip);
+	}
+	upload_cmd_buf.Barrier(texture, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
+	SubmitAndWait(ctx, upload_cmd_buf);
+
+	const std::string vs_path = std::string(TESTS_SHADER_DIR) + "/SampleAtLowAngle.vs.spv";
+	const std::string ps_path = std::string(TESTS_SHADER_DIR) + "/SampleAtLowAngle.ps.spv";
+	GraphicsPipelineInfo pipeline_info{};
+	pipeline_info.vs_name = vs_path.c_str();
+	pipeline_info.ps_name = ps_path.c_str();
+	pipeline_info.push_constant_size = sizeof(std::array<u32, 2>);
+	GraphicsPipeline pipeline(ctx, pipeline_info);
+
+	for (const u32 sampler_index : { linear_clamp, linear_wrap })
+	{
+		constexpr u32 target_size = 4;
+		RenderTarget render_target(ctx, target_size, target_size);
+		const std::array<u32, 2> constants{ texture.Index(), sampler_index };
+		CommandBuffer cmd_buf(ctx);
+		cmd_buf.BeginRendering({ .color_targets = { { .view = render_target.DefaultView() } }, .width = target_size, .height = target_size });
+		cmd_buf.BindPipeline(pipeline);
+		cmd_buf.PushConstants(constants.data(), sizeof(constants));
+		cmd_buf.Draw(3, 1);
+		cmd_buf.EndRendering();
+		cmd_buf.Barrier(render_target, ResourceUsage::ColorAttachment, ResourceUsage::TransferSrc);
+		SubmitAndWait(ctx, cmd_buf);
+		std::vector<uint8_t> pixels(4 * target_size * target_size);
+		Download(ctx, render_target, pixels.data());
+
+		EXPECT_GT(pixels[0], 200) << "sampler " << sampler_index;
+	}
 }

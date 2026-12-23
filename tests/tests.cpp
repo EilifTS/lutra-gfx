@@ -11,9 +11,13 @@
 #include <lutra-gfx/DepthStencilBuffer.h>
 #include <lutra-gfx/FrameManager.h>
 #include "shaders/PushConstants.cs.h"
+#include <array>
 #include <vector>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <type_traits>
 
@@ -327,6 +331,61 @@ TEST(Image, Load_OfATruncatedPng_ReturnsFalseAndKeepsTheImage)
 	EXPECT_FALSE(loaded);
 	EXPECT_EQ(image.Width(), 5u);
 	EXPECT_EQ(image.Height(), 3u);
+}
+
+TEST(Image, Load_OfAJpg_ConvertsItToRgba)
+{
+	lgx::Image image;
+
+	ASSERT_TRUE(image.Load(TESTS_IMAGE_DIR "/RedAndBlue.jpg"));
+
+	ASSERT_EQ(image.Width(), 32u);
+	ASSERT_EQ(image.Height(), 16u);
+	const auto expect_color = [&image](uint32_t x, uint32_t y, std::array<int, 4> expected)
+	{
+		constexpr int compression_error = 8;
+		for (uint32_t channel = 0; channel < 4; channel++)
+		{
+			const int value = static_cast<uint8_t>(image.GetData(4 * (y * image.Width() + x) + channel));
+			EXPECT_NEAR(value, expected[channel], compression_error) << "channel " << channel;
+		}
+	};
+	expect_color(4, 8, { 255, 0, 0, 255 });
+	expect_color(27, 8, { 0, 0, 255, 255 });
+}
+
+TEST(Image, LoadFromMemory_GivesTheSameAsTheFile)
+{
+	const char* path = TESTS_IMAGE_DIR "/RedAndBlue.jpg";
+	std::ifstream file(path, std::ios::binary);
+	const std::vector<char> file_content(std::istreambuf_iterator<char>(file), {});
+	lgx::Image from_file;
+	ASSERT_TRUE(from_file.Load(path));
+
+	lgx::Image from_memory;
+	ASSERT_TRUE(from_memory.LoadFromMemory(file_content.data(), file_content.size()));
+
+	ASSERT_EQ(from_memory.Width(), from_file.Width());
+	ASSERT_EQ(from_memory.Height(), from_file.Height());
+	EXPECT_EQ(std::memcmp(from_memory.GetDataPtr(), from_file.GetDataPtr(), 4 * from_file.Width() * from_file.Height()), 0);
+}
+
+TEST(Image, LoadFromMemory_OfSomethingElse_ReturnsFalseAndKeepsTheImage)
+{
+	const std::string text = "This is not an image";
+	lgx::Image image(5, 3);
+
+	EXPECT_FALSE(image.LoadFromMemory(text.data(), text.size()));
+	EXPECT_FALSE(image.LoadFromMemory(nullptr, 0));
+	EXPECT_EQ(image.Width(), 5u);
+	EXPECT_EQ(image.Height(), 3u);
+}
+
+TEST(Image, Save_OfAnEmptyImage_ReturnsFalse)
+{
+	const std::string path = (std::filesystem::temp_directory_path() / "lutra_gfx_empty_image_test.png").string();
+
+	EXPECT_FALSE(lgx::Image().Save(path.c_str()));
 }
 
 TEST(ShaderDeathTest, MissingFile_ReportsThePath)

@@ -71,45 +71,15 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glfw3)
 target_link_libraries(lutra-gfx PRIVATE glfw)
 
-# ZLIB-NG
+# stb, which has no releases and no CMakeLists.txt
 FetchContent_Declare(
-    zlib-ng
-    GIT_REPOSITORY https://github.com/zlib-ng/zlib-ng.git
-    GIT_TAG 2.2.1
-    GIT_SHALLOW ON
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7
     EXCLUDE_FROM_ALL
     SYSTEM)
-if(NOT DEFINED CACHE{ZLIB_COMPAT})
-    set(ZLIB_COMPAT ON CACHE BOOL "")
-endif()
-if(NOT DEFINED CACHE{ZLIB_ENABLE_TESTS})
-    set(ZLIB_ENABLE_TESTS OFF CACHE BOOL "")
-endif()
-FetchContent_MakeAvailable(zlib-ng)
-set(ZLIB_INCLUDE_DIR "${CMAKE_BINARY_DIR}/zlib-ng" CACHE PATH "Path to zlib include directory")
-set(ZLIB_LIBRARY ZLIB::ZLIB CACHE STRING "Path to zlib library")
-add_library(ZLIB::ZLIB ALIAS zlib)
-target_link_libraries(lutra-gfx PRIVATE ZLIB::ZLIB)
-
-# SPNG
-FetchContent_Declare(
-    spng
-    GIT_REPOSITORY https://github.com/randy408/libspng.git
-    GIT_TAG v0.7.4
-    GIT_SHALLOW ON
-    EXCLUDE_FROM_ALL
-    SYSTEM)
-if(NOT DEFINED CACHE{BUILD_EXAMPLES})
-    set(BUILD_EXAMPLES OFF CACHE BOOL "")
-endif()
-if(NOT DEFINED CACHE{SPNG_STATIC})
-    set(SPNG_STATIC ON CACHE BOOL "")
-endif()
-if(NOT DEFINED CACHE{SPNG_SHARED})
-    set(SPNG_SHARED OFF CACHE BOOL "")
-endif()
-FetchContent_MakeAvailable(spng)
-target_link_libraries(lutra-gfx PRIVATE spng_static)
+FetchContent_MakeAvailable(stb)
+target_include_directories(lutra-gfx SYSTEM PRIVATE ${stb_SOURCE_DIR})
 
 # ImGUI
 if (LUTRA_GFX_ENABLE_IMGUI)

@@ -11,7 +11,9 @@ add_executable(tests tests.cpp bindless_tests.cpp texture_tests.cpp rendering_te
 target_compile_features(tests PRIVATE cxx_std_20)
 target_include_directories(tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src/lutra-gfx)
 target_link_libraries(tests lutra-gfx Vulkan-Headers volk_headers GPUOpen::VulkanMemoryAllocator GTest::gtest)
-target_compile_definitions(tests PRIVATE TESTS_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+target_compile_definitions(tests PRIVATE
+    TESTS_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+    TESTS_IMAGE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/images")
 
 include(GoogleTest)
 
@@ -26,7 +28,7 @@ foreach(COMPUTE_SHADER AtomicCounter BindlessCopy BindlessDownsample BindlessSam
     lutra_gfx_compile_shader(${SHADER_DIR}/${COMPUTE_SHADER}.hlsl cs ${SHADER_DIR}/${COMPUTE_SHADER}.cs.spv)
 endforeach()
 lutra_gfx_compile_shader(${SHADER_DIR}/PushConstants.hlsl cs ${SHADER_DIR}/PushConstants.cs.h)
-foreach(GRAPHICS_SHADER BindlessDraw ColoredTriangle FillTargets IndexedColumns)
+foreach(GRAPHICS_SHADER BindlessDraw ColoredTriangle FillTargets IndexedColumns SampleAtLowAngle)
     lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl vs ${SHADER_DIR}/${GRAPHICS_SHADER}.vs.spv)
     lutra_gfx_compile_shader(${SHADER_DIR}/${GRAPHICS_SHADER}.hlsl ps ${SHADER_DIR}/${GRAPHICS_SHADER}.ps.spv)
 endforeach()

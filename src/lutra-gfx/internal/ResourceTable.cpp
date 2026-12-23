@@ -68,8 +68,9 @@ namespace lgx
 		return *this;
 	}
 
-	static vk::UniqueSampler create_sampler(vk::Device dev, vk::Filter filter, vk::SamplerAddressMode address_mode)
+	static vk::UniqueSampler create_sampler(vk::Device dev, vk::Filter filter, vk::SamplerAddressMode address_mode, float max_anisotropy)
 	{
+		const bool is_anisotropic = filter == vk::Filter::eLinear && max_anisotropy > 1.0f;
 		const vk::SamplerCreateInfo info{
 			.magFilter = filter,
 			.minFilter = filter,
@@ -77,19 +78,21 @@ namespace lgx
 			.addressModeU = address_mode,
 			.addressModeV = address_mode,
 			.addressModeW = address_mode,
+			.anisotropyEnable = is_anisotropic,
+			.maxAnisotropy = is_anisotropic ? max_anisotropy : 1.0f,
 			.maxLod = vk::LodClampNone,
 		};
 		return VkCheck(dev.createSamplerUnique(info));
 	}
 
-	ResourceTable::ResourceTable(vk::Device dev, u64 max_storage_buffer_range)
+	ResourceTable::ResourceTable(vk::Device dev, u64 max_storage_buffer_range, float max_anisotropy)
 		: dev(dev), max_storage_buffer_range(max_storage_buffer_range)
 	{
 		std::array<vk::Sampler, sampler_types.size()> immutable_samplers{};
 		for (size_t i = 0; i < sampler_types.size(); i++)
 		{
 			const auto [filter, address_mode] = sampler_types[i];
-			samplers.push_back(create_sampler(dev, filter, address_mode));
+			samplers.push_back(create_sampler(dev, filter, address_mode, max_anisotropy));
 			immutable_samplers[i] = *samplers.back();
 		}
 

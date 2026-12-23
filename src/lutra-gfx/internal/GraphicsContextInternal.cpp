@@ -317,11 +317,14 @@ namespace lgx
 			.dynamicRendering = true,
 		};
 
-		/* Lets 8 bit and 16 bit formats be storage images, which a Texture3D needs to be written by compute shaders */
+		/* The extended formats let 8 bit and 16 bit formats be storage images, which a Texture3D needs to be written by
+		   compute shaders */
+		const vk::PhysicalDeviceFeatures supported_core_features = physical_device.getFeatures();
 		vk::PhysicalDeviceFeatures2 features2{
 			.pNext = &features13,
 			.features = {
-				.shaderStorageImageExtendedFormats = physical_device.getFeatures().shaderStorageImageExtendedFormats,
+				.samplerAnisotropy = supported_core_features.samplerAnisotropy,
+				.shaderStorageImageExtendedFormats = supported_core_features.shaderStorageImageExtendedFormats,
 			},
 		};
 
@@ -440,6 +443,7 @@ namespace lgx
 		};
 		cmd_pool = VkCheck(device->createCommandPoolUnique(pool_info));
 
-		resource_table = std::make_unique<ResourceTable>(*device, limits.maxStorageBufferRange);
+		const float max_anisotropy = physical_device.getFeatures().samplerAnisotropy ? limits.maxSamplerAnisotropy : 1.0f;
+		resource_table = std::make_unique<ResourceTable>(*device, limits.maxStorageBufferRange, max_anisotropy);
 	}
 }

@@ -42,7 +42,8 @@ namespace lgx
 	class ResourceTable
 	{
 	public:
-		ResourceTable(vk::Device dev, u64 max_storage_buffer_range);
+		/* A max_anisotropy of 1 turns off anisotropic filtering, for devices that do not have it */
+		ResourceTable(vk::Device dev, u64 max_storage_buffer_range, float max_anisotropy);
 
 		ResourceTable(const ResourceTable&) = delete;
 		ResourceTable& operator=(const ResourceTable&) = delete;
