@@ -8,7 +8,7 @@ namespace lgx
 {
 	class Texture3DInternal;
 
-	struct Texture3DInfo
+	struct Texture3DDescription
 	{
 		u32 width{};
 		u32 height{};
@@ -30,7 +30,7 @@ namespace lgx
 	{
 	public:
 		Texture3D() = default;
-		Texture3D(GraphicsContext& ctx, const Texture3DInfo& info);
+		Texture3D(GraphicsContext& ctx, const Texture3DDescription& description);
 
 		InternalPtr<Texture3DInternal> internal{};
 

@@ -8,7 +8,7 @@ namespace lgx
 	{
 	public:
 		Texture3DInternal() {};
-		Texture3DInternal(GraphicsContextInternal& ctx, const Texture3DInfo& info);
+		Texture3DInternal(GraphicsContextInternal& ctx, const Texture3DDescription& description);
 
 		MipmappedImage image{};
 	};
