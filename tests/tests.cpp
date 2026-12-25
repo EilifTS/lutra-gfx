@@ -4,6 +4,7 @@
 #include <lutra-gfx/CommandBuffer.h>
 #include <lutra-gfx/RenderTarget.h>
 #include <lutra-gfx/ComputePipeline.h>
+#include <lutra-gfx/HdrImage.h>
 #include <lutra-gfx/Image.h>
 #include <lutra-gfx/Texture3D.h>
 #include <lutra-gfx/Texture.h>
@@ -386,6 +387,97 @@ TEST(Image, Save_OfAnEmptyImage_ReturnsFalse)
 	const std::string path = (std::filesystem::temp_directory_path() / "lutra_gfx_empty_image_test.png").string();
 
 	EXPECT_FALSE(lgx::Image().Save(path.c_str()));
+}
+
+/* A Radiance file. Its pixels are red, green and blue in 256ths, and then the exponent of a power of two to multiply them
+   with, plus 128. */
+static std::string create_hdr_file(int width, int height, const std::vector<uint8_t>& pixels)
+{
+	const std::string header = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " + std::to_string(height) + " +X " + std::to_string(width) + "\n";
+	return header + std::string(pixels.begin(), pixels.end());
+}
+
+/* Starts a row, and then repeats the red, green, blue and exponent of a pixel for all of it */
+static std::vector<uint8_t> create_compressed_row(uint8_t width, const std::array<uint8_t, 4>& pixel)
+{
+	const uint8_t repeat = 128 + width;
+	return { 2, 2, 0, width, repeat, pixel[0], repeat, pixel[1], repeat, pixel[2], repeat, pixel[3] };
+}
+
+TEST(HdrImage, Load_GivesColorsThatAreBrighterThanWhite)
+{
+	const std::string path = (std::filesystem::temp_directory_path() / "lutra_gfx_hdr_image_test.hdr").string();
+	std::ofstream(path, std::ios::binary) << create_hdr_file(2, 1, { 128, 64, 0, 129, 128, 128, 192, 138 });
+
+	lgx::HdrImage image;
+	const bool loaded = image.Load(path.c_str());
+	std::filesystem::remove(path);
+
+	ASSERT_TRUE(loaded);
+	ASSERT_EQ(image.Width(), 2u);
+	ASSERT_EQ(image.Height(), 1u);
+	const std::array<float, 8> expected = { 1.0f, 0.5f, 0.0f, 1.0f, 512.0f, 512.0f, 768.0f, 1.0f };
+	const std::array<float, 8> rounding_errors = { 0.01f, 0.01f, 0.01f, 0.0f, 4.0f, 4.0f, 4.0f, 0.0f };
+	for (uint32_t i = 0; i < 8; i++)
+	{
+		EXPECT_NEAR(image.GetData(i), expected[i], rounding_errors[i]) << "value " << i;
+	}
+}
+
+TEST(HdrImage, LoadFromMemory_OfACompressedFile_StartsWithTheTopRow)
+{
+	constexpr uint8_t width = 8;
+	std::vector<uint8_t> rows = create_compressed_row(width, { 128, 0, 0, 130 });
+	const std::vector<uint8_t> second_row = create_compressed_row(width, { 0, 128, 0, 128 });
+	rows.insert(rows.end(), second_row.begin(), second_row.end());
+	const std::string file = create_hdr_file(width, 2, rows);
+
+	lgx::HdrImage image;
+	ASSERT_TRUE(image.LoadFromMemory(file.data(), file.size()));
+
+	ASSERT_EQ(image.Width(), width);
+	ASSERT_EQ(image.Height(), 2u);
+	for (uint32_t x = 0; x < width; x++)
+	{
+		EXPECT_NEAR(image.GetData(4 * x), 2.0f, 0.01f) << "column " << x;
+		EXPECT_NEAR(image.GetData(4 * (width + x) + 1), 0.5f, 0.01f) << "column " << x;
+	}
+}
+
+TEST(HdrImage, LoadFromMemory_OfATruncatedFile_ReturnsFalseAndKeepsTheImage)
+{
+	const std::string without_last_row = create_hdr_file(8, 2, create_compressed_row(8, { 128, 0, 0, 130 }));
+	const std::string whole = create_hdr_file(8, 1, create_compressed_row(8, { 128, 0, 0, 130 }));
+	lgx::HdrImage image(5, 3);
+
+	EXPECT_FALSE(image.LoadFromMemory(without_last_row.data(), without_last_row.size()));
+	EXPECT_FALSE(image.LoadFromMemory(whole.data(), whole.size() - 1));
+	EXPECT_FALSE(image.LoadFromMemory(nullptr, 0));
+	EXPECT_EQ(image.Width(), 5u);
+	EXPECT_EQ(image.Height(), 3u);
+}
+
+/* These have no more than 256 steps from black to white, so there is nothing brighter in them */
+TEST(HdrImage, Load_OfAJpg_ReturnsFalse)
+{
+	lgx::HdrImage image;
+
+	EXPECT_FALSE(image.Load(TESTS_IMAGE_DIR "/RedAndBlue.jpg"));
+}
+
+TEST(HdrImage, Load_OfAFileThatDoesNotExist_ReturnsFalse)
+{
+	lgx::HdrImage image;
+
+	EXPECT_FALSE(image.Load("lutra_gfx_missing_image.hdr"));
+}
+
+TEST(Image, LoadFromMemory_OfAnHdrFile_ReturnsFalse)
+{
+	const std::string file = create_hdr_file(1, 1, { 128, 64, 0, 129 });
+	lgx::Image image;
+
+	EXPECT_FALSE(image.LoadFromMemory(file.data(), file.size()));
 }
 
 TEST(ShaderDeathTest, MissingFile_ReportsThePath)

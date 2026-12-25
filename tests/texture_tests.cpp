@@ -3,6 +3,7 @@
 #include <lutra-gfx/ComputePipeline.h>
 #include <lutra-gfx/GraphicsContext.h>
 #include <lutra-gfx/GraphicsPipeline.h>
+#include <lutra-gfx/HdrImage.h>
 #include <lutra-gfx/Image.h>
 #include <lutra-gfx/RenderTarget.h>
 #include <lutra-gfx/Texture.h>
@@ -107,6 +108,25 @@ INSTANTIATE_TEST_SUITE_P(Texture, TextureOfFormat, testing::Values(
 	TextureFormat::R8Unorm, TextureFormat::R8Snorm, TextureFormat::R16Float, TextureFormat::R32Float, TextureFormat::RG16Float,
 	TextureFormat::RGBA8, TextureFormat::BGRA8, TextureFormat::RGBA8Srgb, TextureFormat::RGBA8Snorm, TextureFormat::RGBA16Float, TextureFormat::RGBA32Float),
 	FormatName);
+
+TEST(Texture, Upload_OfAnHdrImage_KeepsLightBrighterThanWhite)
+{
+	GraphicsContext ctx("Test context");
+	HdrImage image(3, 2);
+	for (u32 i = 0; i < 3 * 2 * 4; i++)
+	{
+		image.SetData(i, 1000.5f * static_cast<float>(i));
+	}
+
+	Texture texture(ctx, { .width = image.Width(), .height = image.Height(), .format = TextureFormat::RGBA32Float });
+	CommandBuffer cmd_buf(ctx);
+	cmd_buf.ScheduleUpload(image.GetDataPtr(), texture);
+	SubmitAndWait(ctx, cmd_buf);
+
+	std::vector<float> texels(3 * 2 * 4);
+	Download(ctx, texture, texels.data());
+	EXPECT_EQ(texels, std::vector<float>(image.GetDataPtr(), image.GetDataPtr() + texels.size()));
+}
 
 TEST(Texture, ComputeStorageWrite_ToOneMip_LeavesTheOthersAlone)
 {

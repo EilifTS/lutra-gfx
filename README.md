@@ -81,6 +81,9 @@ cmd_buf.GenerateMips(texture);
 cmd_buf.Barrier(texture, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
 ```
 
+`HdrImage` loads `.hdr` files, for light that is much brighter than white. It has floats, which fit
+`TextureFormat::RGBA32Float`.
+
 With `.storage = true` compute shaders can write to it, through `StorageIndex(mip)`.
 
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
