@@ -67,6 +67,8 @@ namespace lgx
 
 	void CommandBuffer::Reset() { internal->Reset(); };
 
+	const std::vector<GpuTime>& CommandBuffer::GpuTimes() const { return internal->GpuTimes(); }
+
 	void SubmitAndWait(GraphicsContext& ctx, CommandBuffer& cmd_buf)
 	{
 		SubmitAndWaitInternal(*ctx.internal, *cmd_buf.internal);

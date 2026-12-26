@@ -1,5 +1,6 @@
 #pragma once
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "CommonStructs.h"
@@ -57,6 +58,13 @@ namespace lgx
 		/* The area that is rendered to, from the top left corner. It has to fit in every target. */
 		u32 width{};
 		u32 height{};
+	};
+
+	/* What a GpuTimer measured */
+	struct GpuTime
+	{
+		std::string name{};
+		double milliseconds{};
 	};
 
 	class CommandBuffer
@@ -125,6 +133,11 @@ namespace lgx
 		void Dispatch(u32 x, u32 y, u32 z);
 
 		void Reset();
+
+		/* What each GpuTimer of the last finished submission measured, in the order that they started in. There are none if the
+		   GPU can not measure time. For a command buffer of a FrameManager they are from the last time that it was used, some
+		   frames ago. SubmitAndWait and Reset update them, so SubmitAndWait gives the times of what it submitted. */
+		const std::vector<GpuTime>& GpuTimes() const;
 
 		InternalPtr<CommandBufferInternal> internal{};
 	};

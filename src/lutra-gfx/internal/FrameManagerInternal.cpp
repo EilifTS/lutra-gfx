@@ -268,7 +268,7 @@ namespace lgx
 		change_layout(*frame_res.cmd_buf.internal->cmd_buf, frame_res.image, vk::ImageLayout::eGeneral, vk::ImageLayout::ePresentSrcKHR, vk::ImageAspectFlagBits::eColor);
 
 		/* Submit command buffer */
-		VkCheck(frame_res.cmd_buf.internal->cmd_buf->end());
+		frame_res.cmd_buf.internal->End();
 
 		const vk::PipelineStageFlags wait_stage = vk::PipelineStageFlagBits::eColorAttachmentOutput;
 
