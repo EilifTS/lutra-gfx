@@ -89,6 +89,25 @@ With `.storage = true` compute shaders can write to it, through `StorageIndex(mi
 A wrong index can crash the GPU without any message. To find it, run a debug build with the environment variable
 `VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT`, which makes the Vulkan validation layer check indices.
 
+## Measuring GPU time
+A `GpuTimer` measures how long the GPU takes for what is recorded while it exists:
+
+```cpp
+{
+    const GpuTimer timer(cmd_buf, "Particles");
+    cmd_buf.Dispatch(group_count, 1, 1);
+}
+SubmitAndWait(ctx, cmd_buf);
+
+for (const GpuTime& time : cmd_buf.GpuTimes())
+{
+    std::cout << time.name << ": " << time.milliseconds << " ms" << std::endl;
+}
+```
+
+In a frame of a `FrameManager`, `GetCurrentCommandBuffer().GpuTimes()` has the times of some frames ago, since the GPU has
+not drawn this one yet.
+
 ## Compiling your own shaders
 When DXC is installed, projects that use LutraGFX can compile their shaders with its CMake function:
 

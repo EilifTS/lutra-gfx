@@ -10,6 +10,7 @@
 #include "RenderTargetInternal.h"
 #include "Texture3DInternal.h"
 #include "MipmappedImage.h"
+#include "TimestampQueries.h"
 
 namespace lgx
 {
@@ -50,12 +51,23 @@ namespace lgx
 		void DrawIndexedIndirect(BufferInternal& arguments, u32 draw_count, u64 offset);
 		void Dispatch(u32 x, u32 y, u32 z);
 
+		u32 StartTimer(const char* name);
+		void StopTimer(u32 timer);
+		const std::vector<GpuTime>& GpuTimes() const { return timestamp_queries.Times(); }
+
+		/* Ends the recording. The command buffer has to be submitted right after it. */
+		void End();
+
+		/* Has to be called when the GPU is done, unless Reset is */
+		void ReadGpuTimes();
+
 		void Reset();
 
 	private:
 		GraphicsContextInternal* ctx{};
 
 		BufferMemoryAllocator buffer_memory_allocator{};
+		TimestampQueries timestamp_queries{};
 
 		GraphicsPipelineInternal* bound_pipeline{};
 		ComputePipelineInternal* bound_compute_pipeline{};

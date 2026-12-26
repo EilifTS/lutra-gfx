@@ -84,7 +84,7 @@ namespace lgx
 	}
 
 	CommandBufferInternal::CommandBufferInternal(GraphicsContextInternal& ctx)
-		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size)
+		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size), timestamp_queries(ctx)
 	{
 		/* Create command buffer */
 		const vk::CommandBufferAllocateInfo allocate_info{
@@ -384,8 +384,31 @@ namespace lgx
 		cmd_buf->dispatch(x, y, z);
 	}
 
+	u32 CommandBufferInternal::StartTimer(const char* name)
+	{
+		return timestamp_queries.Start(*cmd_buf, name);
+	}
+
+	void CommandBufferInternal::StopTimer(u32 timer)
+	{
+		timestamp_queries.Stop(*cmd_buf, timer);
+	}
+
+	void CommandBufferInternal::End()
+	{
+		timestamp_queries.SetSubmitted();
+		VkCheck(cmd_buf->end());
+	}
+
+	void CommandBufferInternal::ReadGpuTimes()
+	{
+		timestamp_queries.ReadTimes();
+	}
+
 	void CommandBufferInternal::Reset()
 	{
+		timestamp_queries.ReadTimes();
+		timestamp_queries.Clear();
 		buffer_memory_allocator.Reset(*ctx);
 		bound_index_count = 0;
 		VkCheck(cmd_buf->reset(vk::CommandBufferResetFlagBits::eReleaseResources));
@@ -403,7 +426,7 @@ namespace lgx
 		vk::UniqueFence fence = VkCheck(ctx.device->createFenceUnique({}));
 
 		/* Submit command buffer */
-		VkCheck(cmd_buf.cmd_buf->end());
+		cmd_buf.End();
 
 		const vk::PipelineStageFlags wait_stage = vk::PipelineStageFlagBits::eNone;
 
@@ -415,6 +438,7 @@ namespace lgx
 		VkCheck(ctx.queue.submit(submit_info, *fence));
 
 		VkCheck(ctx.device->waitForFences(fence.get(), true, UINT64_MAX));
+		cmd_buf.ReadGpuTimes();
 	}
 
 	void DownloadInternal(GraphicsContextInternal& ctx, BufferInternal& src_buffer, void* dst_ptr, u64 size, u64 src_offset)

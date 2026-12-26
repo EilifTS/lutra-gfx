@@ -7,7 +7,7 @@ FetchContent_Declare(GTest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(GTest)
 
-add_executable(tests tests.cpp bindless_tests.cpp texture_tests.cpp rendering_tests.cpp vma_wrapper_tests.cpp device_selection_tests.cpp)
+add_executable(tests tests.cpp bindless_tests.cpp texture_tests.cpp rendering_tests.cpp vma_wrapper_tests.cpp gpu_timer_tests.cpp device_selection_tests.cpp)
 target_compile_features(tests PRIVATE cxx_std_20)
 target_include_directories(tests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src/lutra-gfx)
 target_link_libraries(tests lutra-gfx Vulkan-Headers volk_headers GPUOpen::VulkanMemoryAllocator GTest::gtest)
