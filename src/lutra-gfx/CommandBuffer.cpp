@@ -11,50 +11,36 @@
 #include "internal/RenderTargetInternal.h"
 #include "internal/Texture3DInternal.h"
 #include "internal/ComputePipelineInternal.h"
+#include "internal/MakeInternal.h"
 #include <vector>
 
 namespace lgx
 {
-	CommandBuffer::CommandBuffer() {}
+	template struct InternalDeleter<CommandBufferInternal>;
+
 	CommandBuffer::CommandBuffer(GraphicsContext& ctx)
 	{
-		internal = std::make_unique<CommandBufferInternal>(*ctx.internal);
+		internal = MakeInternal<CommandBufferInternal>(*ctx.internal);
 	}
 
-	CommandBuffer::~CommandBuffer() {}
-
-	CommandBuffer::CommandBuffer(CommandBuffer&&) = default;
-	CommandBuffer& CommandBuffer::operator=(CommandBuffer&&) = default;
-
-	void CommandBuffer::BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear)
-	{
-		internal->BeginRendering(*reinterpret_cast<vk::ImageView*>(&color_view), *reinterpret_cast<vk::ImageView*>(&ds_view), width, height, clear);
-	}
+	void CommandBuffer::BeginRendering(const RenderingDescription& description) { internal->BeginRendering(description); }
 
 	void CommandBuffer::EndRendering() { internal->EndRendering(); }
 
 	void CommandBuffer::BindPipeline(GraphicsPipeline& pipeline) { internal->BindPipeline(*pipeline.internal); };
 	void CommandBuffer::BindPipeline(ComputePipeline& pipeline) { internal->BindComputePipeline(*pipeline.internal); };
-	void CommandBuffer::BindBuffer(Buffer& buffer, u32 binding) { internal->BindBuffer(*buffer.internal, binding, 0, whole_size); };
-	void CommandBuffer::BindBuffer(Buffer& buffer, u32 binding, u64 offset, u64 size) { internal->BindBuffer(*buffer.internal, binding, offset, size); };
-	void CommandBuffer::BindTexture(TextureView view, u32 binding) { internal->BindTexture(*reinterpret_cast<vk::ImageView*>(&view), binding); };
-	void CommandBuffer::BindTextures(std::span<TextureView> views, u32 binding)
-	{
-		std::span<vk::ImageView>* vk_views = reinterpret_cast<std::span<vk::ImageView>*>(&views);
-		internal->BindTextures(*vk_views, binding);
-	};
-	void CommandBuffer::BindStorageImage(TextureView texture, u32 binding) { internal->BindStorageImage(*reinterpret_cast<vk::ImageView*>(&texture), binding); };
 
 	void CommandBuffer::ScheduleUpload(const void* src_ptr, u64 size, Buffer& dst_buffer, u64 dst_offset) { internal->ScheduleUpload(src_ptr, size, *dst_buffer.internal, dst_offset); };
 	void CommandBuffer::CopyBuffer(Buffer& src_buffer, Buffer& dst_buffer, u64 size, u64 src_offset, u64 dst_offset) { internal->CopyBuffer(*src_buffer.internal, *dst_buffer.internal, size, src_offset, dst_offset); };
 	void CommandBuffer::FillBuffer(Buffer& buffer, u32 value, u64 offset, u64 size) { internal->FillBuffer(*buffer.internal, value, offset, size); };
 	void CommandBuffer::PushConstants(const void* data, u32 size, u32 offset) { internal->PushConstants(data, size, offset); };
-	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture& dst_texture) { internal->ScheduleUpload(src_ptr, *dst_texture.internal); };
-	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture3D& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, *dst_texture.internal, mip); };
+	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, dst_texture.internal->image, mip); };
+	void CommandBuffer::ScheduleUpload(const void* src_ptr, Texture3D& dst_texture, u32 mip) { internal->ScheduleUpload(src_ptr, dst_texture.internal->image, mip); };
+	void CommandBuffer::GenerateMips(Texture& texture) { internal->GenerateMips(texture.internal->image); };
 
 	void CommandBuffer::Barrier(Texture& texture, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(texture.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
+		internal->Barrier(texture.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->image.mip_count);
 	}
 	void CommandBuffer::Barrier(DepthStencilBuffer& depth_stencil_buffer, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
@@ -62,11 +48,11 @@ namespace lgx
 	}
 	void CommandBuffer::Barrier(RenderTarget& render_target, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(render_target.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
+		internal->Barrier(render_target.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage);
 	}
 	void CommandBuffer::Barrier(Texture3D& texture, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
-		internal->Barrier(texture.internal->vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->mip_count);
+		internal->Barrier(texture.internal->image.vma_image.GetImage(), vk::ImageAspectFlagBits::eColor, prev_usage, next_usage, texture.internal->image.mip_count);
 	}
 	void CommandBuffer::Barrier(Buffer& buffer, ResourceUsage prev_usage, ResourceUsage next_usage)
 	{
@@ -74,9 +60,14 @@ namespace lgx
 	}
 
 	void CommandBuffer::Draw(u32 vertex_count, u32 instance_count) { internal->Draw(vertex_count, instance_count); };
+	void CommandBuffer::BindIndexBuffer(Buffer& buffer, IndexFormat format) { internal->BindIndexBuffer(*buffer.internal, format); };
+	void CommandBuffer::DrawIndexed(u32 index_count, u32 instance_count, u32 first_index) { internal->DrawIndexed(index_count, instance_count, first_index); };
+	void CommandBuffer::DrawIndexedIndirect(Buffer& arguments, u32 draw_count, u64 offset) { internal->DrawIndexedIndirect(*arguments.internal, draw_count, offset); };
 	void CommandBuffer::Dispatch(u32 x, u32 y, u32 z) { internal->Dispatch(x, y, z); };
 
 	void CommandBuffer::Reset() { internal->Reset(); };
+
+	const std::vector<GpuTime>& CommandBuffer::GpuTimes() const { return internal->GpuTimes(); }
 
 	void SubmitAndWait(GraphicsContext& ctx, CommandBuffer& cmd_buf)
 	{
@@ -88,18 +79,18 @@ namespace lgx
 		DownloadInternal(*ctx.internal, *src_buffer.internal, dst_ptr, size, src_offset);
 	}
 
-	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr)
+	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr, u32 mip)
 	{
-		DownloadInternal(*ctx.internal, *src_texture.internal, dst_ptr);
+		DownloadInternal(*ctx.internal, src_texture.internal->image, dst_ptr, mip);
 	}
 
 	void Download(GraphicsContext& ctx, RenderTarget& src_render_target, void* dst_ptr)
 	{
-		DownloadInternal(*ctx.internal, *src_render_target.internal, dst_ptr);
+		DownloadInternal(*ctx.internal, src_render_target.internal->image, dst_ptr, 0);
 	}
 
 	void Download(GraphicsContext& ctx, Texture3D& src_texture, void* dst_ptr, u32 mip)
 	{
-		DownloadInternal(*ctx.internal, *src_texture.internal, dst_ptr, mip);
+		DownloadInternal(*ctx.internal, src_texture.internal->image, dst_ptr, mip);
 	}
 }

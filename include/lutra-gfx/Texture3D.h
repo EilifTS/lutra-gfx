@@ -1,33 +1,14 @@
 #pragma once
-#include <algorithm>
-#include <memory>
 
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
 	class Texture3DInternal;
 
-	/* The size of a mip level, which is half of the one before it down to one texel */
-	inline u32 CalculateMipSize(u32 size, u32 mip)
-	{
-		const u32 mip_size = size >> mip;
-		return mip_size > 0 ? mip_size : 1;
-	}
-
-	/* The number of mips it takes to get down to a single texel, for Texture3DInfo::mip_count */
-	inline u32 CalculateMipCount(u32 width, u32 height, u32 depth)
-	{
-		u32 mip_count = 1;
-		for (u32 largest_side = std::max(width, std::max(height, depth)); largest_side > 1; largest_side >>= 1)
-		{
-			mip_count++;
-		}
-		return mip_count;
-	}
-
-	struct Texture3DInfo
+	struct Texture3DDescription
 	{
 		u32 width{};
 		u32 height{};
@@ -37,9 +18,8 @@ namespace lgx
 		/* How many mips the texture has, at least one. CalculateMipCount gives the whole chain. */
 		u32 mip_count{ 1 };
 
-		/* Lets compute shaders write to the texture, by binding a mip with BindStorageImage.
-		   The format has to support it on the GPU, which R8Snorm and R8Unorm only do on GPUs with
-		   extended storage image formats, nearly all of the desktop ones. */
+		/* Lets compute shaders write to the texture, which get a mip from StorageIndex. See TextureDescription for
+		   the formats that support it. */
 		bool storage{ false };
 	};
 
@@ -49,16 +29,10 @@ namespace lgx
 	class Texture3D
 	{
 	public:
-		Texture3D();
-		Texture3D(GraphicsContext& ctx, const Texture3DInfo& info);
-		~Texture3D();
+		Texture3D() = default;
+		Texture3D(GraphicsContext& ctx, const Texture3DDescription& description);
 
-		Texture3D(const Texture3D&) = delete;
-		Texture3D(Texture3D&&);
-		Texture3D& operator=(const Texture3D&) = delete;
-		Texture3D& operator=(Texture3D&&);
-
-		std::unique_ptr<Texture3DInternal> internal{};
+		InternalPtr<Texture3DInternal> internal{};
 
 		u32 Width() const;
 		u32 Height() const;
@@ -66,10 +40,11 @@ namespace lgx
 		u32 MipCount() const;
 		TextureFormat Format() const;
 
-		/* Every mip, to sample with CommandBuffer::BindTexture. The mip is picked in the shader with SampleLevel. */
-		TextureView DefaultView() const;
+		/* The index in lgx::textures_3d of Bindless.hlsli. The mip is picked in the shader with SampleLevel. Another texture can get the indices of
+		   a texture once it is destroyed. */
+		u32 Index() const;
 
-		/* A single mip, for CommandBuffer::BindStorageImage, which can not take all of them. It can also be sampled. */
-		TextureView MipView(u32 mip) const;
+		/* The index of a mip among the storage images of Bindless.hlsli, only for a texture created with storage */
+		u32 StorageIndex(u32 mip) const;
 	};
 }

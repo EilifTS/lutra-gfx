@@ -5,21 +5,23 @@
 
 namespace lgx
 {
-	GraphicsPipelineInternal::GraphicsPipelineInternal(vk::Device dev, const GraphicsPipelineInfo& info)
+	GraphicsPipelineInternal::GraphicsPipelineInternal(GraphicsContextInternal& ctx, const GraphicsPipelineInfo& info)
 	{
+		const vk::Device dev = *ctx.device;
 		push_constant_size = info.push_constant_size;
-		vs_module = CreateShaderModule(dev, info.vs_name);
-		ps_module = CreateShaderModule(dev, info.ps_name);
+		vs_module = CreateShaderModule(dev, info.vs_name, info.vs_code);
+		ps_module = CreateShaderModule(dev, info.ps_name, info.ps_code);
 
-		PipelineLayoutResult layout_result = CreatePipelineLayout(dev, info.bindings, info.push_constant_size, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment);
-		desc_layout = std::move(layout_result.desc_layout);
-		layout = std::move(layout_result.layout);
-		samplers = std::move(layout_result.samplers);
+		layout = CreatePipelineLayout(dev, ctx.resource_table->GetLayout(), info.push_constant_size, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment);
 
-		const vk::Format color_attachment_format = convert_color_format(info.color_format);
+		std::vector<vk::Format> color_attachment_formats{};
+		for (const TextureFormat format : info.color_formats)
+		{
+			color_attachment_formats.push_back(convert_texture_format(format));
+		}
 		const vk::PipelineRenderingCreateInfo rendering_info{
-			.colorAttachmentCount = 1,
-			.pColorAttachmentFormats = &color_attachment_format,
+			.colorAttachmentCount = static_cast<u32>(color_attachment_formats.size()),
+			.pColorAttachmentFormats = color_attachment_formats.data(),
 			.depthAttachmentFormat = info.ds_info.depth_enabled ? convert_ds_format(info.ds_info.ds_format) : vk::Format::eUndefined
 		};
 
@@ -49,6 +51,9 @@ namespace lgx
 		};
 
 		const vk::PipelineRasterizationStateCreateInfo raster_info{
+			.depthClampEnable = info.ds_info.depth_clamp_enabled,
+			.cullMode = info.cull_back_faces ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone,
+			.frontFace = vk::FrontFace::eClockwise,
 			.lineWidth = 1.0f,
 		};
 
@@ -58,19 +63,26 @@ namespace lgx
 
 		const vk::PipelineDepthStencilStateCreateInfo depth_stencil_info{
 			.depthTestEnable = info.ds_info.depth_enabled,
-			.depthWriteEnable = info.ds_info.depth_enabled,
-			.depthCompareOp = vk::CompareOp::eGreaterOrEqual,
+			.depthWriteEnable = info.ds_info.depth_write_enabled,
+			.depthCompareOp = info.ds_info.depth_test == DepthTest::NearerOrEqual ? vk::CompareOp::eGreaterOrEqual : vk::CompareOp::eLessOrEqual,
 			.stencilTestEnable = false,
 		};
 
 		const vk::PipelineColorBlendAttachmentState blend_attachment_info{
-			.blendEnable = false,
+			.blendEnable = info.blend_mode != BlendMode::None,
+			.srcColorBlendFactor = info.blend_mode == BlendMode::Alpha ? vk::BlendFactor::eSrcAlpha : vk::BlendFactor::eOne,
+			.dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+			.colorBlendOp = vk::BlendOp::eAdd,
+			.srcAlphaBlendFactor = vk::BlendFactor::eOne,
+			.dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+			.alphaBlendOp = vk::BlendOp::eAdd,
 			.colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 		};
 
+		const std::vector<vk::PipelineColorBlendAttachmentState> blend_attachment_infos(info.color_formats.size(), blend_attachment_info);
 		const vk::PipelineColorBlendStateCreateInfo blend_info{
-			.attachmentCount = 1,
-			.pAttachments = &blend_attachment_info,
+			.attachmentCount = static_cast<u32>(blend_attachment_infos.size()),
+			.pAttachments = blend_attachment_infos.data(),
 		};
 
 		const vk::DynamicState dynamic_states[] = {
@@ -97,9 +109,7 @@ namespace lgx
 			.pDynamicState = &dynamic_info,
 			.layout = *layout,
 		};
-		auto [res, ppl] = dev.createGraphicsPipelineUnique(VK_NULL_HANDLE, pipeline_info);
-		assert(res == vk::Result::eSuccess);
-		pipeline = std::move(ppl);
+		pipeline = VkCheck(dev.createGraphicsPipelineUnique(VK_NULL_HANDLE, pipeline_info));
 	}
 
 }

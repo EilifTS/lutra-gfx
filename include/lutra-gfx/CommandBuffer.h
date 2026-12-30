@@ -1,8 +1,11 @@
 #pragma once
-#include <memory>
-#include <span>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "CommonStructs.h"
 #include "Texture.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -16,43 +19,74 @@ namespace lgx
 	class RenderTarget;
 	class Texture3D;
 
+	struct Color
+	{
+		float r{};
+		float g{};
+		float b{};
+		float a{ 1.0f };
+	};
+
+	struct ColorTarget
+	{
+		TextureView view{};
+
+		/* What the target is filled with first. Without it what is already there is kept. */
+		std::optional<Color> clear_color{};
+	};
+
+	struct DepthTarget
+	{
+		TextureView view{};
+
+		/* Like ColorTarget::clear_color. The greatest depth is the nearest, so 0 is the furthest away. */
+		std::optional<float> clear_depth{};
+
+		/* Keeps the depth as it is, so that shaders can read it while pipelines test it. The pipelines have to turn off
+		   DSInfo::depth_write_enabled, and the depth can not be cleared. */
+		bool is_read_only{ false };
+	};
+
+	struct RenderingDescription
+	{
+		/* Shaders write to them with SV_Target0, SV_Target1 and so on. Every GPU supports at least four. */
+		std::vector<ColorTarget> color_targets{};
+
+		/* Without a view there is no depth */
+		DepthTarget depth_target{};
+
+		/* The area that is rendered to, from the top left corner. It has to fit in every target. */
+		u32 width{};
+		u32 height{};
+	};
+
+	/* What a GpuTimer measured */
+	struct GpuTime
+	{
+		std::string name{};
+		double milliseconds{};
+	};
+
 	class CommandBuffer
 	{
 	public:
-		CommandBuffer();
+		CommandBuffer() = default;
 		CommandBuffer(GraphicsContext& ctx);
-		~CommandBuffer();
 
-		CommandBuffer(const CommandBuffer&) = delete;
-		CommandBuffer(CommandBuffer&&);
-		CommandBuffer& operator=(const CommandBuffer&) = delete;
-		CommandBuffer& operator=(CommandBuffer&&);
-
-		void BeginRendering(TextureView color_view, TextureView ds_view, u32 width, u32 height, bool clear);
+		void BeginRendering(const RenderingDescription& description);
 		void EndRendering();
 
+
+		/* The shaders pick resources by index, see Bindless.hlsli. Give them the indices with PushConstants. */
 		void BindPipeline(GraphicsPipeline& pipeline);
 		void BindPipeline(ComputePipeline& pipeline);
-		void BindBuffer(Buffer& buffer, u32 binding);
-
-		/* Binds a part of a buffer, so one buffer can hold many things. The offset has to be a multiple of
-		   GraphicsContext::MinUniformBufferOffsetAlignment() for a uniform buffer and of
-		   MinStorageBufferOffsetAlignment() for a storage buffer. A shader sees the part as the whole buffer. */
-		void BindBuffer(Buffer& buffer, u32 binding, u64 offset, u64 size = whole_size);
-		void BindTexture(TextureView texture, u32 binding);
-		void BindTextures(std::span<TextureView> textures, u32 binding);
-
-		/* Binds a texture/render target for a compute shader to write via imageStore. The
-		   resource must have been created with storage-image support (RenderTarget already
-		   is; Texture is not, since it's meant to hold data uploaded from the CPU). */
-		void BindStorageImage(TextureView texture, u32 binding);
 
 		/* Copies size bytes to the buffer, starting dst_offset bytes into it */
 		void ScheduleUpload(const void* src_ptr, u64 size, Buffer& dst_buffer, u64 dst_offset = 0);
-		void ScheduleUpload(const void* src_ptr, Texture& dst_texture);
 
 		/* Uploads the texels of one mip, tightly packed with x first, then y, then z.
 		   The size is that of the mip in TextureFormatSize(format) bytes per texel. */
+		void ScheduleUpload(const void* src_ptr, Texture& dst_texture, u32 mip = 0);
 		void ScheduleUpload(const void* src_ptr, Texture3D& dst_texture, u32 mip);
 
 		/* Copies between two buffers on the GPU, which can be the same buffer if the ranges do not overlap.
@@ -63,6 +97,10 @@ namespace lgx
 		   except that a size of whole_size takes everything to the end, rounded down to a multiple of four. */
 		void FillBuffer(Buffer& buffer, u32 value, u64 offset = 0, u64 size = whole_size);
 
+		/* Fills every mip after the first, each with the averages of the one before it. Counts as TransferDst for Barrier,
+		   so the first mip can be uploaded right before it. The GPU has to be able to blit and filter the format. */
+		void GenerateMips(Texture& texture);
+
 		/* Sets the push constants of the bound pipeline, small values that the next draws and dispatches read without a
 		   buffer. Meant for what changes from one dispatch to the next. Call it after BindPipeline, which resets them.
 		   The offset and size are multiples of four and have to fit the push_constant_size of the pipeline. */
@@ -71,19 +109,37 @@ namespace lgx
 		/* Synchronizes access to a resource between what it was just used for and what it's
 		   about to be used for - e.g. Barrier(rt, ResourceUsage::ColorAttachment,
 		   ResourceUsage::ShaderRead) after rendering into a texture and before sampling it. */
-		void Barrier(Texture& texture, ResourceUsage prev_usage, ResourceUsage next_usage);
 		void Barrier(DepthStencilBuffer& depth_stencil_buffer, ResourceUsage prev_usage, ResourceUsage next_usage);
 		void Barrier(RenderTarget& render_target, ResourceUsage prev_usage, ResourceUsage next_usage);
-		/* Covers every mip */
+		/* These cover every mip */
+		void Barrier(Texture& texture, ResourceUsage prev_usage, ResourceUsage next_usage);
 		void Barrier(Texture3D& texture, ResourceUsage prev_usage, ResourceUsage next_usage);
 		void Barrier(Buffer& buffer, ResourceUsage prev_usage, ResourceUsage next_usage);
 
 		void Draw(u32 vertex_count, u32 instance_count);
+
+		/* The buffer that the next DrawIndexed and DrawIndexedIndirect calls take their indices from, also after binding another pipeline */
+		void BindIndexBuffer(Buffer& buffer, IndexFormat format);
+
+		/* Like Draw, except that the vertex shader gets the values in the index buffer, from first_index on, as its
+		   SV_VertexID. It reads the vertex itself from a storage buffer. */
+		void DrawIndexed(u32 index_count, u32 instance_count, u32 first_index = 0);
+
+		/* Draws draw_count times with the DrawIndexedArguments in the buffer, which follow each other from the offset on. A
+		   compute shader can write them, to let the GPU decide what is drawn. Use Barrier with IndirectRead after that.
+		   The offset is a multiple of four. */
+		void DrawIndexedIndirect(Buffer& arguments, u32 draw_count, u64 offset = 0);
+
 		void Dispatch(u32 x, u32 y, u32 z);
 
 		void Reset();
 
-		std::unique_ptr<CommandBufferInternal> internal{};
+		/* What each GpuTimer of the last finished submission measured, in the order that they started in. There are none if the
+		   GPU can not measure time. For a command buffer of a FrameManager they are from the last time that it was used, some
+		   frames ago. SubmitAndWait and Reset update them, so SubmitAndWait gives the times of what it submitted. */
+		const std::vector<GpuTime>& GpuTimes() const;
+
+		InternalPtr<CommandBufferInternal> internal{};
 	};
 
 	void SubmitAndWait(GraphicsContext& ctx, CommandBuffer& cmd_buf);
@@ -92,10 +148,10 @@ namespace lgx
 	   buffer and waits for it, then copies the result into dst_ptr. Not meant for per-frame
 	   use - for that, schedule your own copy through a persistent CommandBuffer instead.
 	   dst_ptr must point at a buffer at least `size` bytes for the Buffer overload, or at
-	   least Width() * Height() * 4 bytes for the Texture overload. */
+	   least Width() * Height() * TextureFormatSize(Format()) bytes for the RenderTarget overload. */
 	void Download(GraphicsContext& ctx, Buffer& src_buffer, void* dst_ptr, u64 size, u64 src_offset = 0);
-	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr);
 	void Download(GraphicsContext& ctx, RenderTarget& src_render_target, void* dst_ptr);
 	/* Reads one mip, tightly packed like ScheduleUpload takes it, so dst_ptr has to fit the whole mip */
+	void Download(GraphicsContext& ctx, Texture& src_texture, void* dst_ptr, u32 mip = 0);
 	void Download(GraphicsContext& ctx, Texture3D& src_texture, void* dst_ptr, u32 mip);
 }

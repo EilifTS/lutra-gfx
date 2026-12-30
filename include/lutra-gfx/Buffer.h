@@ -3,6 +3,7 @@
 
 #include "CommonStructs.h"
 #include "GraphicsContext.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -10,25 +11,24 @@ namespace lgx
 
 	enum class BufferType
 	{
+		/* Can also hold indices for CommandBuffer::BindIndexBuffer and draws for CommandBuffer::DrawIndexedIndirect */
 		StorageBuffer,
-		UniformBuffer,
 	};
 
 	class Buffer
 	{
 	public:
-		Buffer();
+		Buffer() = default;
 		Buffer(GraphicsContext& ctx, u64 size, BufferType type);
-		~Buffer();
 
-		Buffer(const Buffer&) = delete;
-		Buffer(Buffer&&);
-		Buffer& operator=(const Buffer&) = delete;
-		Buffer& operator=(Buffer&&);
-
-		std::unique_ptr<BufferInternal> internal{};
+		InternalPtr<BufferInternal> internal{};
 
 		u64 Size() const;
+
+		/* The index among the storage buffers of Bindless.hlsli, which another buffer can get once this one is destroyed.
+		   Shaders only see the start of a buffer that is larger than what the GPU supports for a storage buffer. */
+		u32 Index() const;
+
 		void* Map(GraphicsContext& ctx);
 		void Unmap(GraphicsContext& ctx);
 	};

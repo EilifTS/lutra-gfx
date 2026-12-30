@@ -1,7 +1,7 @@
 #include "CommandBufferInternal.h"
 #include "GraphicsPipelineInternal.h"
 #include "BufferInternal.h"
-#include "TextureInternal.h"
+#include "CommonHelpers.h"
 
 namespace lgx
 {
@@ -37,14 +37,24 @@ namespace lgx
 
 	static ResourceUsageInfo GetResourceUsageInfo(ResourceUsage usage)
 	{
+		constexpr vk::PipelineStageFlags shader_stages = vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader;
 		switch (usage)
 		{
 		case ResourceUsage::ColorAttachment:
-			return { vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eColorAttachmentWrite };
+			return { vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite };
 		case ResourceUsage::DepthAttachment:
-			return { vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests, vk::AccessFlagBits::eDepthStencilAttachmentWrite };
+			return { vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests, vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eDepthStencilAttachmentWrite };
+		case ResourceUsage::DepthRead:
+			return {
+				vk::PipelineStageFlagBits::eEarlyFragmentTests | vk::PipelineStageFlagBits::eLateFragmentTests | shader_stages,
+				vk::AccessFlagBits::eDepthStencilAttachmentRead | vk::AccessFlagBits::eShaderRead,
+			};
+		case ResourceUsage::IndexRead:
+			return { vk::PipelineStageFlagBits::eVertexInput, vk::AccessFlagBits::eIndexRead };
+		case ResourceUsage::IndirectRead:
+			return { vk::PipelineStageFlagBits::eDrawIndirect, vk::AccessFlagBits::eIndirectCommandRead };
 		case ResourceUsage::ShaderRead:
-			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderRead };
+			return { shader_stages, vk::AccessFlagBits::eShaderRead };
 		case ResourceUsage::ComputeWrite:
 			return { vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderWrite };
 		case ResourceUsage::ComputeReadWrite:
@@ -53,15 +63,28 @@ namespace lgx
 			return { vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferRead };
 		case ResourceUsage::TransferDst:
 			return { vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferWrite };
-		case ResourceUsage::UniformRead:
-			return { vk::PipelineStageFlagBits::eVertexShader | vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eUniformRead };
 		}
 		assert(0);
 		return {};
 	}
 
+	static vk::ImageSubresourceLayers color_mip(u32 mip)
+	{
+		return {
+			.aspectMask = vk::ImageAspectFlagBits::eColor,
+			.mipLevel = mip,
+			.baseArrayLayer = 0,
+			.layerCount = 1,
+		};
+	}
+
+	static vk::Offset3D end_offset(vk::Extent3D extent)
+	{
+		return { static_cast<int32_t>(extent.width), static_cast<int32_t>(extent.height), static_cast<int32_t>(extent.depth) };
+	}
+
 	CommandBufferInternal::CommandBufferInternal(GraphicsContextInternal& ctx)
-		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size), descriptor_allocator(ctx)
+		: ctx(&ctx), buffer_memory_allocator(ctx, chunk_size), timestamp_queries(ctx)
 	{
 		/* Create command buffer */
 		const vk::CommandBufferAllocateInfo allocate_info{
@@ -79,41 +102,56 @@ namespace lgx
 		VkCheck(cmd_buf->begin(begin_info));
 	}
 
-	void CommandBufferInternal::BeginRendering(vk::ImageView color_view, vk::ImageView ds_view, u32 width, u32 height, bool clear)
+	static vk::ImageView to_vk_view(TextureView view)
 	{
-		const std::array<float, 4> clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
-		const float clear_depth = 0.0f;
+		return *reinterpret_cast<vk::ImageView*>(&view);
+	}
 
-		const vk::ClearValue vk_clear_color{
-			.color = clear_color,
-		};
-
-		const vk::ClearValue vk_clear_depth{
-			.depthStencil = { .depth = clear_depth }
-		};
-
-		const vk::RenderingAttachmentInfo color_attachment_info{
-			.imageView = color_view,
+	static vk::RenderingAttachmentInfo describe_color_attachment(const ColorTarget& target)
+	{
+		const Color color = target.clear_color.value_or(Color{});
+		return {
+			.imageView = to_vk_view(target.view),
 			.imageLayout = vk::ImageLayout::eGeneral,
-			.loadOp = clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
+			.loadOp = target.clear_color ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
 			.storeOp = vk::AttachmentStoreOp::eStore,
-			.clearValue = vk_clear_color,
+			.clearValue = { .color = { .float32 = std::array<float, 4>{ color.r, color.g, color.b, color.a } } },
 		};
+	}
 
-		const vk::RenderingAttachmentInfo ds_attachment_info{
-			.imageView = ds_view,
+	static vk::RenderingAttachmentInfo describe_depth_attachment(const DepthTarget& target)
+	{
+		assert(!target.is_read_only || !target.clear_depth);
+
+		/* Storing counts as a write, even if the content is the same */
+		const vk::AttachmentStoreOp store_op = target.is_read_only ? vk::AttachmentStoreOp::eNone : vk::AttachmentStoreOp::eStore;
+		return {
+			.imageView = to_vk_view(target.view),
 			.imageLayout = vk::ImageLayout::eGeneral,
-			.loadOp = clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
-			.storeOp = vk::AttachmentStoreOp::eStore,
-			.clearValue = vk_clear_depth,
+			.loadOp = target.clear_depth ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad,
+			.storeOp = store_op,
+			.clearValue = { .depthStencil = { .depth = target.clear_depth.value_or(0.0f) } },
 		};
+	}
+
+	void CommandBufferInternal::BeginRendering(const RenderingDescription& description)
+	{
+		const u32 width = description.width;
+		const u32 height = description.height;
+
+		std::vector<vk::RenderingAttachmentInfo> color_attachment_infos{};
+		for (const ColorTarget& color_target : description.color_targets)
+		{
+			color_attachment_infos.push_back(describe_color_attachment(color_target));
+		}
+		const vk::RenderingAttachmentInfo depth_attachment_info = describe_depth_attachment(description.depth_target);
 
 		const vk::RenderingInfo rendering_info{
 			.renderArea = { 0, 0, width, height},
 			.layerCount = 1,
-			.colorAttachmentCount = 1,
-			.pColorAttachments = &color_attachment_info,
-			.pDepthAttachment = ds_view == VK_NULL_HANDLE ? nullptr : &ds_attachment_info,
+			.colorAttachmentCount = static_cast<u32>(color_attachment_infos.size()),
+			.pColorAttachments = color_attachment_infos.data(),
+			.pDepthAttachment = description.depth_target.view == nullptr ? nullptr : &depth_attachment_info,
 		};
 
 		cmd_buf->beginRendering(rendering_info);
@@ -145,44 +183,16 @@ namespace lgx
 	{
 		bound_pipeline = &pipeline;
 		bound_compute_pipeline = nullptr;
-		descriptor_write_cache.Clear();
-		needs_descriptor_set_bind = true;
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline.GetPipeline());
+		cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
 	}
 
 	void CommandBufferInternal::BindComputePipeline(ComputePipelineInternal& pipeline)
 	{
 		bound_compute_pipeline = &pipeline;
 		bound_pipeline = nullptr;
-		descriptor_write_cache.Clear();
-		needs_descriptor_set_bind = true;
 		cmd_buf->bindPipeline(vk::PipelineBindPoint::eCompute, pipeline.GetPipeline());
-	}
-
-	void CommandBufferInternal::BindBuffer(BufferInternal& buffer, u32 binding, u64 offset, u64 size)
-	{
-		const u64 range = size == whole_size ? buffer.Size() - offset : size;
-		assert(offset + range <= buffer.Size());
-
-		const u64 alignment = buffer.IsUniform() ? ctx->limits.minUniformBufferOffsetAlignment : ctx->limits.minStorageBufferOffsetAlignment;
-		assert(offset % alignment == 0);
-
-		descriptor_write_cache.AddBufferWrite(binding, buffer.buffer.GetBuffer(), offset, range, buffer.IsUniform());
-	}
-
-	void CommandBufferInternal::BindTexture(vk::ImageView view, u32 binding)
-	{
-		descriptor_write_cache.AddImageWrite(binding, view);
-	}
-
-	void CommandBufferInternal::BindTextures(std::span<vk::ImageView> views, u32 binding)
-	{
-		descriptor_write_cache.AddImageArrayWrite(binding, views);
-	}
-
-	void CommandBufferInternal::BindStorageImage(vk::ImageView view, u32 binding)
-	{
-		descriptor_write_cache.AddStorageImageWrite(binding, view);
+		cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, pipeline.GetPipelineLayout(), 0, ctx->resource_table->GetSet(), {});
 	}
 
 	void CommandBufferInternal::ScheduleUpload(const void* src_ptr, u64 size, BufferInternal& dst_buffer, u64 dst_offset)
@@ -196,8 +206,7 @@ namespace lgx
 		std::memcpy(allocation.ptr, src_ptr, size);
 
 		/* Flush */
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size));
 
 		/* Barrier */
 		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
@@ -250,48 +259,9 @@ namespace lgx
 		}
 	}
 
-	void CommandBufferInternal::ScheduleUpload(const void* src_ptr, TextureInternal& dst_image)
+	void CommandBufferInternal::ScheduleUpload(const void* src_ptr, MipmappedImage& dst_image, u32 mip)
 	{
-		/* Calculate buffer size */
-		const u64 bytes_per_pixel = 4; /* 4bytes per pixel, have to do this properly at some point */
-		const u64 buffer_size = dst_image.width * dst_image.height * bytes_per_pixel;
-
-		/* Allocate */
-		BufferMemoryAllocation allocation = buffer_memory_allocator.Alloc(*ctx, buffer_size, 1);
-
-		/* CPU -> GPU Copy */
-		std::memcpy(allocation.ptr, src_ptr, buffer_size);
-
-		/* Flush */
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
-
-		/* Barrier */
-		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
-
-		/* GPU -> GPU COPY */
-		const vk::BufferImageCopy buffer_image_copy{
-			.bufferOffset = allocation.offset,
-			.imageSubresource = {
-				.aspectMask = vk::ImageAspectFlagBits::eColor,
-				.mipLevel = 0,
-				.baseArrayLayer = 0,
-				.layerCount = 1
-			},
-			.imageExtent = { dst_image.width, dst_image.height, 1 },
-		};
-
-		cmd_buf->copyBufferToImage(allocation.buffer, dst_image.vma_image.GetImage(), vk::ImageLayout::eGeneral, buffer_image_copy);
-	}
-
-	void CommandBufferInternal::ScheduleUpload(const void* src_ptr, Texture3DInternal& dst_image, u32 mip)
-	{
-		assert(mip < dst_image.mip_count);
-
-		const u32 mip_width = CalculateMipSize(dst_image.width, mip);
-		const u32 mip_height = CalculateMipSize(dst_image.height, mip);
-		const u32 mip_depth = CalculateMipSize(dst_image.depth, mip);
-		const u64 buffer_size = u64(mip_width) * mip_height * mip_depth * TextureFormatSize(dst_image.texture_format);
+		const u64 buffer_size = dst_image.MipByteSize(mip);
 
 		/* The offset of a buffer an image is copied from has to be a multiple of the texel size, and of four */
 		constexpr u64 largest_texel_size = 16;
@@ -299,33 +269,53 @@ namespace lgx
 
 		std::memcpy(allocation.ptr, src_ptr, buffer_size);
 
-		VkResult result = vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaFlushAllocation(ctx->vma_allocator, allocation.vma_allocation, allocation.offset, allocation.size));
 
 		buffer_barrier(*cmd_buf, allocation.buffer, allocation.offset, allocation.size, vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eHostWrite, vk::AccessFlagBits::eTransferRead);
 
 		const vk::BufferImageCopy buffer_image_copy{
 			.bufferOffset = allocation.offset,
-			.imageSubresource = {
-				.aspectMask = vk::ImageAspectFlagBits::eColor,
-				.mipLevel = mip,
-				.baseArrayLayer = 0,
-				.layerCount = 1
-			},
-			.imageExtent = { mip_width, mip_height, mip_depth },
+			.imageSubresource = color_mip(mip),
+			.imageExtent = dst_image.MipExtent(mip),
 		};
 
 		cmd_buf->copyBufferToImage(allocation.buffer, dst_image.vma_image.GetImage(), vk::ImageLayout::eGeneral, buffer_image_copy);
 	}
 
-	void CommandBufferInternal::Barrier(vk::Image image, vk::ImageAspectFlags aspect, ResourceUsage prev_usage, ResourceUsage next_usage, u32 level_count)
+	void CommandBufferInternal::GenerateMips(MipmappedImage& image)
+	{
+		const vk::Format format = convert_texture_format(image.format);
+		constexpr vk::FormatFeatureFlags needed_features = vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst | vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
+		const vk::FormatFeatureFlags supported_features = ctx->physical_device.getFormatProperties(format).optimalTilingFeatures;
+		if ((supported_features & needed_features) != needed_features)
+		{
+			FatalError("The GPU can not generate mips of textures with the format " + vk::to_string(format));
+		}
+
+		const vk::Image vk_image = image.vma_image.GetImage();
+		for (u32 mip = 1; mip < image.mip_count; mip++)
+		{
+			const u32 larger_mip = mip - 1;
+			Barrier(vk_image, vk::ImageAspectFlagBits::eColor, ResourceUsage::TransferDst, ResourceUsage::TransferSrc, 1, larger_mip);
+
+			const vk::ImageBlit blit{
+				.srcSubresource = color_mip(larger_mip),
+				.srcOffsets = { { vk::Offset3D{}, end_offset(image.MipExtent(larger_mip)) } },
+				.dstSubresource = color_mip(mip),
+				.dstOffsets = { { vk::Offset3D{}, end_offset(image.MipExtent(mip)) } },
+			};
+			cmd_buf->blitImage(vk_image, vk::ImageLayout::eGeneral, vk_image, vk::ImageLayout::eGeneral, blit, vk::Filter::eLinear);
+		}
+	}
+
+	void CommandBufferInternal::Barrier(vk::Image image, vk::ImageAspectFlags aspect, ResourceUsage prev_usage, ResourceUsage next_usage, u32 level_count, u32 base_mip)
 	{
 		const ResourceUsageInfo prev_info = GetResourceUsageInfo(prev_usage);
 		const ResourceUsageInfo next_info = GetResourceUsageInfo(next_usage);
 
 		const vk::ImageSubresourceRange range{
 			.aspectMask = aspect,
-			.baseMipLevel = 0,
+			.baseMipLevel = base_mip,
 			.levelCount = level_count,
 			.baseArrayLayer = 0,
 			.layerCount = 1,
@@ -359,43 +349,68 @@ namespace lgx
 	{
 		assert(bound_pipeline != nullptr);
 
-		if (needs_descriptor_set_bind || descriptor_write_cache.IsDirty())
-		{
-			vk::DescriptorSet descriptor_set = descriptor_allocator.Alloc(bound_pipeline->GetDescriptorSetLayout());
-			if (descriptor_write_cache.IsDirty())
-			{
-				descriptor_write_cache.Flush(*ctx->device, descriptor_set);
-			}
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, bound_pipeline->GetPipelineLayout(), 0, descriptor_set, {});
-			needs_descriptor_set_bind = false;
-		}
-
 		cmd_buf->draw(vertex_count, instance_count, 0, 0);
+	}
+
+	void CommandBufferInternal::BindIndexBuffer(BufferInternal& buffer, IndexFormat format)
+	{
+		const bool is_16_bit = format == IndexFormat::U16;
+		bound_index_count = buffer.Size() / (is_16_bit ? sizeof(uint16_t) : sizeof(uint32_t));
+		cmd_buf->bindIndexBuffer(buffer.buffer.GetBuffer(), 0, is_16_bit ? vk::IndexType::eUint16 : vk::IndexType::eUint32);
+	}
+
+	void CommandBufferInternal::DrawIndexed(u32 index_count, u32 instance_count, u32 first_index)
+	{
+		assert(bound_pipeline != nullptr);
+		assert(u64(first_index) + index_count <= bound_index_count);
+
+		cmd_buf->drawIndexed(index_count, instance_count, first_index, 0, 0);
+	}
+
+	void CommandBufferInternal::DrawIndexedIndirect(BufferInternal& arguments, u32 draw_count, u64 offset)
+	{
+		assert(bound_pipeline != nullptr);
+		assert(bound_index_count > 0);
+		assert(offset % 4 == 0 && offset + draw_count * sizeof(DrawIndexedArguments) <= arguments.Size());
+		assert(draw_count <= ctx->limits.maxDrawIndirectCount);
+
+		cmd_buf->drawIndexedIndirect(arguments.buffer.GetBuffer(), offset, draw_count, sizeof(DrawIndexedArguments));
 	}
 
 	void CommandBufferInternal::Dispatch(u32 x, u32 y, u32 z)
 	{
 		assert(bound_compute_pipeline != nullptr);
 
-		if (needs_descriptor_set_bind || descriptor_write_cache.IsDirty())
-		{
-			vk::DescriptorSet descriptor_set = descriptor_allocator.Alloc(bound_compute_pipeline->GetDescriptorSetLayout());
-			if (descriptor_write_cache.IsDirty())
-			{
-				descriptor_write_cache.Flush(*ctx->device, descriptor_set);
-			}
-			cmd_buf->bindDescriptorSets(vk::PipelineBindPoint::eCompute, bound_compute_pipeline->GetPipelineLayout(), 0, descriptor_set, {});
-			needs_descriptor_set_bind = false;
-		}
-
 		cmd_buf->dispatch(x, y, z);
+	}
+
+	u32 CommandBufferInternal::StartTimer(const char* name)
+	{
+		return timestamp_queries.Start(*cmd_buf, name);
+	}
+
+	void CommandBufferInternal::StopTimer(u32 timer)
+	{
+		timestamp_queries.Stop(*cmd_buf, timer);
+	}
+
+	void CommandBufferInternal::End()
+	{
+		timestamp_queries.SetSubmitted();
+		VkCheck(cmd_buf->end());
+	}
+
+	void CommandBufferInternal::ReadGpuTimes()
+	{
+		timestamp_queries.ReadTimes();
 	}
 
 	void CommandBufferInternal::Reset()
 	{
+		timestamp_queries.ReadTimes();
+		timestamp_queries.Clear();
 		buffer_memory_allocator.Reset(*ctx);
-		descriptor_allocator.Reset();
-		needs_descriptor_set_bind = true;
+		bound_index_count = 0;
 		VkCheck(cmd_buf->reset(vk::CommandBufferResetFlagBits::eReleaseResources));
 
 		/* Begin command buffer */
@@ -411,7 +426,7 @@ namespace lgx
 		vk::UniqueFence fence = VkCheck(ctx.device->createFenceUnique({}));
 
 		/* Submit command buffer */
-		VkCheck(cmd_buf.cmd_buf->end());
+		cmd_buf.End();
 
 		const vk::PipelineStageFlags wait_stage = vk::PipelineStageFlagBits::eNone;
 
@@ -422,8 +437,8 @@ namespace lgx
 		};
 		VkCheck(ctx.queue.submit(submit_info, *fence));
 
-		const vk::Result result = ctx.device->waitForFences(fence.get(), true, UINT64_MAX);
-		assert(result == vk::Result::eSuccess);
+		VkCheck(ctx.device->waitForFences(fence.get(), true, UINT64_MAX));
+		cmd_buf.ReadGpuTimes();
 	}
 
 	void DownloadInternal(GraphicsContextInternal& ctx, BufferInternal& src_buffer, void* dst_ptr, u64 size, u64 src_offset)
@@ -449,19 +464,13 @@ namespace lgx
 
 		/* CPU read: invalidate first in case the staging memory ended up non-coherent */
 		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
 	}
 
-	/* Shared by the Texture/RenderTarget download overloads below - both are plain
-	   eR8G8B8A8Unorm, eGeneral-layout color images, so the copy is identical either way. */
-	static void DownloadColorImageInternal(GraphicsContextInternal& ctx, vk::Image image, u32 width, u32 height, void* dst_ptr)
+	static void download_color_mip(GraphicsContextInternal& ctx, vk::Image image, u32 mip, vk::Extent3D mip_extent, u64 size, void* dst_ptr)
 	{
-		const u64 bytes_per_pixel = 4; /* Matches the format these images always use today */
-		const u64 size = static_cast<u64>(width) * height * bytes_per_pixel;
-
 		/* Temporary, host-readable staging buffer to copy the GPU data into */
 		BufferInternal staging_buffer(ctx, size, vk::BufferUsageFlagBits::eTransferDst, VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT);
 
@@ -471,7 +480,7 @@ namespace lgx
 		   always sit in eGeneral, so this is purely an access-mask barrier. */
 		const vk::ImageSubresourceRange range{
 			.aspectMask = vk::ImageAspectFlagBits::eColor,
-			.baseMipLevel = 0,
+			.baseMipLevel = mip,
 			.levelCount = 1,
 			.baseArrayLayer = 0,
 			.layerCount = 1,
@@ -490,85 +499,21 @@ namespace lgx
 
 		const vk::BufferImageCopy buffer_image_copy{
 			.bufferOffset = 0,
-			.imageSubresource = {
-				.aspectMask = vk::ImageAspectFlagBits::eColor,
-				.mipLevel = 0,
-				.baseArrayLayer = 0,
-				.layerCount = 1
-			},
-			.imageExtent = { width, height, 1 },
+			.imageSubresource = color_mip(mip),
+			.imageExtent = mip_extent,
 		};
 		cmd_buf.cmd_buf->copyImageToBuffer(image, vk::ImageLayout::eGeneral, staging_buffer.buffer.GetBuffer(), buffer_image_copy);
 
 		SubmitAndWaitInternal(ctx, cmd_buf);
 
 		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
+		VkCheck(vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size));
 		std::memcpy(dst_ptr, mapped_ptr, size);
 		staging_buffer.Unmap(*ctx.device);
 	}
 
-	void DownloadInternal(GraphicsContextInternal& ctx, TextureInternal& src_texture, void* dst_ptr)
+	void DownloadInternal(GraphicsContextInternal& ctx, MipmappedImage& src_image, void* dst_ptr, u32 mip)
 	{
-		DownloadColorImageInternal(ctx, src_texture.vma_image.GetImage(), src_texture.width, src_texture.height, dst_ptr);
-	}
-
-	void DownloadInternal(GraphicsContextInternal& ctx, RenderTargetInternal& src_render_target, void* dst_ptr)
-	{
-		DownloadColorImageInternal(ctx, src_render_target.vma_image.GetImage(), src_render_target.width, src_render_target.height, dst_ptr);
-	}
-
-	void DownloadInternal(GraphicsContextInternal& ctx, Texture3DInternal& src_texture, void* dst_ptr, u32 mip)
-	{
-		assert(mip < src_texture.mip_count);
-
-		const u32 mip_width = CalculateMipSize(src_texture.width, mip);
-		const u32 mip_height = CalculateMipSize(src_texture.height, mip);
-		const u32 mip_depth = CalculateMipSize(src_texture.depth, mip);
-		const u64 size = u64(mip_width) * mip_height * mip_depth * TextureFormatSize(src_texture.texture_format);
-
-		BufferInternal staging_buffer(ctx, size, vk::BufferUsageFlagBits::eTransferDst, VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT);
-
-		CommandBufferInternal cmd_buf(ctx);
-
-		const vk::ImageSubresourceRange range{
-			.aspectMask = vk::ImageAspectFlagBits::eColor,
-			.baseMipLevel = mip,
-			.levelCount = 1,
-			.baseArrayLayer = 0,
-			.layerCount = 1,
-		};
-		const vk::ImageMemoryBarrier pre_copy_barrier{
-			.srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
-			.dstAccessMask = vk::AccessFlagBits::eTransferRead,
-			.oldLayout = vk::ImageLayout::eGeneral,
-			.newLayout = vk::ImageLayout::eGeneral,
-			.srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-			.dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-			.image = src_texture.vma_image.GetImage(),
-			.subresourceRange = range,
-		};
-		cmd_buf.cmd_buf->pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands, vk::PipelineStageFlagBits::eTransfer, vk::DependencyFlagBits::eByRegion, {}, {}, pre_copy_barrier);
-
-		const vk::BufferImageCopy buffer_image_copy{
-			.bufferOffset = 0,
-			.imageSubresource = {
-				.aspectMask = vk::ImageAspectFlagBits::eColor,
-				.mipLevel = mip,
-				.baseArrayLayer = 0,
-				.layerCount = 1
-			},
-			.imageExtent = { mip_width, mip_height, mip_depth },
-		};
-		cmd_buf.cmd_buf->copyImageToBuffer(src_texture.vma_image.GetImage(), vk::ImageLayout::eGeneral, staging_buffer.buffer.GetBuffer(), buffer_image_copy);
-
-		SubmitAndWaitInternal(ctx, cmd_buf);
-
-		void* mapped_ptr = staging_buffer.Map(*ctx.device);
-		VkResult result = vmaInvalidateAllocation(ctx.vma_allocator, staging_buffer.buffer.GetAllocation(), 0, size);
-		assert(result == VK_SUCCESS);
-		std::memcpy(dst_ptr, mapped_ptr, size);
-		staging_buffer.Unmap(*ctx.device);
+		download_color_mip(ctx, src_image.vma_image.GetImage(), mip, src_image.MipExtent(mip), src_image.MipByteSize(mip), dst_ptr);
 	}
 }

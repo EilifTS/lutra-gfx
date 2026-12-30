@@ -9,6 +9,7 @@
 #include "internal/GraphicsContextInternal.h"
 #include "internal/VulkanHPP.h"
 #include "internal/CommonHelpers.h"
+#include "internal/FatalError.h"
 
 #include <imgui.h>
 
@@ -20,6 +21,11 @@
 namespace lgx
 {
 	static constexpr u32 max_extra_textures = 256;
+
+	/* ImGui cycles through this many vertex buffers, so it has to be at least the number of swapchain images. That
+	   number is only known by the FrameManager, which might not exist yet when ImGui is initialized. */
+	static constexpr u32 max_swapchain_images = 8;
+
 	static vk::UniqueDescriptorPool descriptor_pool{};
 
 	static void InitVulkanResources(GraphicsContextInternal& ctx)
@@ -62,7 +68,7 @@ namespace lgx
 		ImGui_ImplGlfw_InitForVulkan(reinterpret_cast<GLFWwindow*>(window.GetHandle()), true);
 
 		/* ImGui renders straight to the swapchain image */
-		const vk::Format attachment_format = convert_color_format(ctx.internal->swapchain_color_format);
+		const vk::Format attachment_format = convert_texture_format(ctx.internal->swapchain_color_format);
 		const vk::PipelineRenderingCreateInfo pipeline_rendering_info{
 			.colorAttachmentCount = 1,
 			.pColorAttachmentFormats = &attachment_format,
@@ -76,8 +82,8 @@ namespace lgx
 		vulkan_info.Queue = ctx.internal->queue;
 		vulkan_info.PipelineCache = VK_NULL_HANDLE;
 		vulkan_info.DescriptorPool = *descriptor_pool;
-		vulkan_info.MinImageCount = 3;
-		vulkan_info.ImageCount = 3;
+		vulkan_info.MinImageCount = max_swapchain_images;
+		vulkan_info.ImageCount = max_swapchain_images;
 		vulkan_info.Allocator = nullptr;
 		vulkan_info.RenderPass = VK_NULL_HANDLE;
 		vulkan_info.Subpass = 0;
@@ -98,10 +104,19 @@ namespace lgx
 
 	void ImGuiWrapper::EndFrame(FrameManager& frame_manager)
 	{
+		if (frame_manager.internal->per_frame_res.size() > max_swapchain_images)
+		{
+			FatalError("The swapchain has more images than the ImGui wrapper supports");
+		}
+
 		ImGui::Render();
 		ImDrawData* draw_data = ImGui::GetDrawData();
 
-		vk::CommandBuffer cmd_buf = *frame_manager.internal->GetCurrentCommandBuffer().internal->cmd_buf;
+		/* ImGui draws on top of what the frame has rendered */
+		CommandBufferInternal& frame_cmd_buf = *frame_manager.internal->GetCurrentCommandBuffer().internal;
+		frame_cmd_buf.Barrier(frame_manager.internal->GetCurrentImage(), vk::ImageAspectFlagBits::eColor, ResourceUsage::ColorAttachment, ResourceUsage::ColorAttachment);
+
+		vk::CommandBuffer cmd_buf = *frame_cmd_buf.cmd_buf;
 
 		const vk::RenderingAttachmentInfo render_attachment_info{
 			.imageView = frame_manager.internal->GetCurrentImageView(),

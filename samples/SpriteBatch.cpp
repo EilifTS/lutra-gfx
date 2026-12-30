@@ -9,7 +9,6 @@ namespace lgx
 		this->ctx = &ctx;
 
 		sprite_buffer = Buffer(ctx, max_sprites_per_batch * sizeof(SpriteInternal), BufferType::StorageBuffer);
-		screen_size_buffer = Buffer(ctx, sizeof(float) * 2, BufferType::UniformBuffer);
 
 		ds_buffer = DepthStencilBuffer(ctx, 800, 600, DepthStencilFormat::D32);
 
@@ -19,19 +18,9 @@ namespace lgx
 		pipeline_info.ps_name = "shaders/SpriteBatchShader.frag.spv";
 		pipeline_info.ds_info.depth_enabled = true;
 		pipeline_info.ds_info.ds_format = DepthStencilFormat::D32;
-		pipeline_info.color_format = ctx.SwapchainFormat();
-		pipeline_info.AddStorageBuffer(0, GraphicsPipelineInfo::Binding::Stage::Vertex);
-		pipeline_info.AddImmutableSampler(1, SamplerType::LinearClamp, GraphicsPipelineInfo::Binding::Stage::Fragment);
-		pipeline_info.AddTextures(2, max_texture_count, GraphicsPipelineInfo::Binding::Stage::Fragment);
-		pipeline_info.AddUniformBuffer(3, GraphicsPipelineInfo::Binding::Stage::Vertex);
+		pipeline_info.color_formats = { ctx.SwapchainFormat() };
+		pipeline_info.push_constant_size = sizeof(ShaderConstants);
 		pipeline = GraphicsPipeline(ctx, pipeline_info);
-
-		Image placeholder_img(1, 1);
-		placeholder_img.SetData(0, 255);
-		placeholder_img.SetData(1, 0);
-		placeholder_img.SetData(2, 0);
-		placeholder_img.SetData(3, 255);
-		placeholder_texture = Texture(ctx, placeholder_img);
 	}
 
 	void SpriteBatch::End(FrameManager& frame_manager)
@@ -48,21 +37,30 @@ namespace lgx
 
 		if (sprite_list.size() > 0)
 		{
-			/* Upload sprite data */
+			/* The GPU can still be drawing the previous frame, which uses the same buffers */
+			cmd_buf.Barrier(sprite_buffer, ResourceUsage::ShaderRead, ResourceUsage::TransferDst);
+			cmd_buf.Barrier(ds_buffer, ResourceUsage::DepthAttachment, ResourceUsage::DepthAttachment);
+
 			cmd_buf.ScheduleUpload(sprite_list.data(), sprite_list.size() * sizeof(SpriteInternal), sprite_buffer);
+			cmd_buf.Barrier(sprite_buffer, ResourceUsage::TransferDst, ResourceUsage::ShaderRead);
 
 			/* Keep the shader's screen-size conversion in sync with the actual frame size,
 			   otherwise sprites visually scale with the window instead of staying put. */
-			const float screen_size[2] = { static_cast<float>(frame_manager.FrameWidth()), static_cast<float>(frame_manager.FrameHeight()) };
-			cmd_buf.ScheduleUpload(screen_size, sizeof(screen_size), screen_size_buffer);
+			const ShaderConstants constants{
+				.screen_width = static_cast<float>(frame_manager.FrameWidth()),
+				.screen_height = static_cast<float>(frame_manager.FrameHeight()),
+				.sprite_buffer = sprite_buffer.Index(),
+			};
 
-			cmd_buf.BeginRendering(frame_manager.GetCurrentTetureView(), ds_buffer.DefaultView(), frame_manager.FrameWidth(), frame_manager.FrameHeight(), true);
+			cmd_buf.BeginRendering({
+				.color_targets = { { .view = frame_manager.GetCurrentTetureView(), .clear_color = Color{} } },
+				.depth_target = { .view = ds_buffer.DefaultView(), .clear_depth = 0.0f },
+				.width = frame_manager.FrameWidth(),
+				.height = frame_manager.FrameHeight(),
+			});
 
 			cmd_buf.BindPipeline(pipeline);
-			cmd_buf.BindBuffer(sprite_buffer, 0);
-			cmd_buf.BindTextures(texture_view_array, 2);
-			cmd_buf.BindBuffer(screen_size_buffer, 3);
-
+			cmd_buf.PushConstants(&constants, sizeof(constants));
 			cmd_buf.Draw(6, static_cast<u32>(sprite_list.size()));
 
 			cmd_buf.EndRendering();

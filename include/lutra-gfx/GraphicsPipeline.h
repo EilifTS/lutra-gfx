@@ -2,6 +2,7 @@
 #include <vector>
 #include "GraphicsContext.h"
 #include "CommonStructs.h"
+#include "InternalPtr.h"
 
 namespace lgx
 {
@@ -10,15 +11,9 @@ namespace lgx
 	class GraphicsPipeline
 	{
 	public:
-		GraphicsPipeline();
+		GraphicsPipeline() = default;
 		GraphicsPipeline(GraphicsContext& ctx, const GraphicsPipelineInfo& info);
-		~GraphicsPipeline();
 
-		GraphicsPipeline(const GraphicsPipeline&) = delete;
-		GraphicsPipeline(GraphicsPipeline&&);
-		GraphicsPipeline& operator=(const GraphicsPipeline&) = delete;
-		GraphicsPipeline& operator=(GraphicsPipeline&&);
-
-		std::unique_ptr<GraphicsPipelineInternal> internal{};
+		InternalPtr<GraphicsPipelineInternal> internal{};
 	};
 }

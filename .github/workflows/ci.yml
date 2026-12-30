@@ -16,7 +16,8 @@ jobs:
       matrix:
         platform:
         - { name: Windows VS2022, os: windows-2022  }
-        - { name: Linux GCC,      os: ubuntu-latest }
+        # GPU-assisted validation crashes in the validation layer of Ubuntu 26.04 (1.4.341)
+        - { name: Linux GCC,      os: ubuntu-24.04  }
         - { name: macOS,          os: macos-latest  }
         config:
         - { name: Static, flags: -DBUILD_SHARED_LIBS=FALSE }
@@ -24,7 +25,7 @@ jobs:
     steps:
     - name: Install Linux Dependencies
       if: runner.os == 'Linux'
-      run: sudo apt-get update && sudo apt-get install libwayland-dev libxkbcommon-dev xorg-dev
+      run: sudo apt-get update && sudo apt-get install libwayland-dev libxkbcommon-dev xorg-dev libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
 
     - name: Checkout
       uses: actions/checkout@v4
@@ -34,3 +35,7 @@ jobs:
 
     - name: Build
       run: cmake --build build --config Release
+
+    - name: Test
+      if: runner.os == 'Linux'
+      run: ctest --test-dir build -C Release --output-on-failure --no-tests=error

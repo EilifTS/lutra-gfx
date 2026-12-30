@@ -1,4 +1,5 @@
 #include "FrameManagerInternal.h"
+#include "MakeInternal.h"
 #include "GraphicsContextInternal.h"
 #include "CommonHelpers.h"
 
@@ -7,7 +8,7 @@
 
 namespace lgx
 {
-	static void image_barrier(vk::CommandBuffer cmd_buf, vk::Image image, vk::PipelineStageFlags src_stage, vk::PipelineStageFlags dst_stage, vk::AccessFlags src_access, vk::AccessFlagBits dst_access)
+	static void image_barrier(vk::CommandBuffer cmd_buf, vk::Image image, vk::PipelineStageFlags src_stage, vk::PipelineStageFlags dst_stage, vk::AccessFlags src_access, vk::AccessFlags dst_access)
 	{
 		vk::ImageSubresourceRange range{
 			.aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -47,7 +48,7 @@ namespace lgx
 	void FrameManagerInternal::CreateSwapchain(GraphicsContextInternal& ctx, u32 width, u32 height)
 	{
 		/* The surface format was selected when the context was created, since pipelines depend on it. */
-		const vk::SurfaceFormatKHR surface_format{ convert_color_format(ctx.swapchain_color_format), vk::ColorSpaceKHR::eSrgbNonlinear };
+		const vk::SurfaceFormatKHR surface_format{ convert_texture_format(ctx.swapchain_color_format), vk::ColorSpaceKHR::eSrgbNonlinear };
 
 		auto surface_caps = VkCheck(ctx.physical_device.getSurfaceCapabilitiesKHR(*ctx.surface));
 
@@ -62,10 +63,13 @@ namespace lgx
 				.height = std::clamp(height, surface_caps.minImageExtent.height, surface_caps.maxImageExtent.height),
 			};
 
-		/* Select the swapchain image count, default to 3 for now */
-		constexpr u32 surface_count = 3;
-		assert(surface_count >= surface_caps.minImageCount);
-		assert(surface_count <= surface_caps.maxImageCount);
+		/* Select the swapchain image count, a max image count of zero means that there is no limit */
+		constexpr u32 preferred_image_count = 3;
+		u32 min_image_count = std::max(preferred_image_count, surface_caps.minImageCount);
+		if (surface_caps.maxImageCount != 0)
+		{
+			min_image_count = std::min(min_image_count, surface_caps.maxImageCount);
+		}
 
 		/* Select pre-transform, hopefully identity is available in most drivers */
 		constexpr vk::SurfaceTransformFlagBitsKHR pre_transform = vk::SurfaceTransformFlagBitsKHR::eIdentity;
@@ -80,7 +84,7 @@ namespace lgx
 
 		const vk::SwapchainCreateInfoKHR swapchain_info{
 			.surface = *ctx.surface,
-			.minImageCount = surface_count,
+			.minImageCount = min_image_count,
 			.imageFormat = surface_format.format,
 			.imageColorSpace = surface_format.colorSpace,
 			.imageExtent = surface_extent,
@@ -100,16 +104,15 @@ namespace lgx
 		window_width = surface_extent.width;
 		window_height = surface_extent.height;
 
+		/* The driver is allowed to create more images than requested */
 		std::vector<vk::Image> swapchain_images = VkCheck(ctx.device->getSwapchainImagesKHR(*swapchain));
-		assert(swapchain_images.size() >= surface_count);
-
-		per_frame_res.resize(surface_count);
+		per_frame_res.resize(swapchain_images.size());
 
 		/* Transfer swapchain images */
 		{
 			CommandBufferInternal cmd_buf(ctx);
 
-			for (u32 i = 0; i < surface_count; i++)
+			for (size_t i = 0; i < swapchain_images.size(); i++)
 			{
 				per_frame_res[i].image = swapchain_images[i];
 				change_layout(*cmd_buf.cmd_buf, swapchain_images[i], vk::ImageLayout::eUndefined, vk::ImageLayout::ePresentSrcKHR, vk::ImageAspectFlagBits::eColor);
@@ -125,7 +128,7 @@ namespace lgx
 			   swapchain's resolution so they're left alone on recreation. */
 			if (res.cmd_buf.internal == nullptr)
 			{
-				res.cmd_buf.internal = std::make_unique<CommandBufferInternal>(ctx);
+				res.cmd_buf.internal = MakeInternal<CommandBufferInternal>(ctx);
 				res.frame_complete_fence = VkCheck(ctx.device->createFenceUnique({}));
 				res.image_release_sem = VkCheck(ctx.device->createSemaphoreUnique({}));
 			}
@@ -205,14 +208,16 @@ namespace lgx
 			needs_recreate = true;
 			return false;
 		}
-		assert(acquire_result == vk::Result::eSuccess || acquire_result == vk::Result::eSuboptimalKHR);
+		if (acquire_result != vk::Result::eSuboptimalKHR)
+		{
+			VkCheck(acquire_result);
+		}
 
 		/* Wait for the last frame using this image index to finish (Most likely finished already) */
 		PerFrameResources& new_frame_res = per_frame_res[new_image_index];
 		if (new_frame_res.has_fence_signal)
 		{
-			const vk::Result wait_result = ctx.device->waitForFences(*new_frame_res.frame_complete_fence, true, UINT64_MAX);
-			assert(wait_result == vk::Result::eSuccess);
+			VkCheck(ctx.device->waitForFences(*new_frame_res.frame_complete_fence, true, UINT64_MAX));
 			new_frame_res.has_fence_signal = false;
 
 			VkCheck(ctx.device->resetFences(*new_frame_res.frame_complete_fence));
@@ -250,7 +255,7 @@ namespace lgx
 		};
 
 		new_frame_res.cmd_buf.internal->cmd_buf->clearColorImage(new_frame_res.image, vk::ImageLayout::eGeneral, clear_color_value, range);
-		image_barrier(*new_frame_res.cmd_buf.internal->cmd_buf, new_frame_res.image, vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eTransferWrite, vk::AccessFlagBits::eColorAttachmentWrite);
+		image_barrier(*new_frame_res.cmd_buf.internal->cmd_buf, new_frame_res.image, vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::AccessFlagBits::eTransferWrite, vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite);
 
 		return true;
 	}
@@ -263,7 +268,7 @@ namespace lgx
 		change_layout(*frame_res.cmd_buf.internal->cmd_buf, frame_res.image, vk::ImageLayout::eGeneral, vk::ImageLayout::ePresentSrcKHR, vk::ImageAspectFlagBits::eColor);
 
 		/* Submit command buffer */
-		VkCheck(frame_res.cmd_buf.internal->cmd_buf->end());
+		frame_res.cmd_buf.internal->End();
 
 		const vk::PipelineStageFlags wait_stage = vk::PipelineStageFlagBits::eColorAttachmentOutput;
 
@@ -290,8 +295,8 @@ namespace lgx
 		};
 
 		/* Deliberately calling the pointer-taking overload here: the reference-taking one
-		   throws on eErrorOutOfDateKHR (not in its accepted-result list), but that's an
-		   expected, recoverable result after a resize - not an error we want to throw on. */
+		   does not accept eErrorOutOfDateKHR, but that's an expected, recoverable result after
+		   a resize. */
 		const vk::Result present_result = ctx.queue.presentKHR(&present_info);
 		if (present_result == vk::Result::eErrorOutOfDateKHR || present_result == vk::Result::eSuboptimalKHR)
 		{
@@ -301,7 +306,7 @@ namespace lgx
 		}
 		else
 		{
-			assert(present_result == vk::Result::eSuccess);
+			VkCheck(present_result);
 		}
 	}
 }
